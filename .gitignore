@@ -1,0 +1,8 @@
+# 客戶資料一律不進 GitHub
+private/
+settings*.json
+*.xls
+*.xlsx
+*.xlsm
+*.pdf
+node_modules/
