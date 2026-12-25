@@ -34,9 +34,10 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 #files{margin:12px 0 0;padding:0;list-style:none;font-size:15px}#files li{padding:3px 0;overflow-wrap:anywhere}#chk{overflow-wrap:anywhere}
 </style>
 <section><h2 data-vi="1. Thả file Excel vào">1. 放入 Excel</h2>
-<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm"><b data-vi="Kéo thả PI vào đây, hoặc bấm để chọn">把 PI 拖進來，或點這裡選檔</b>
+<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm,.xls"><b data-vi="Kéo thả PI vào đây, hoặc bấm để chọn">把 PI 拖進來，或點這裡選檔</b>
 <span data-vi="Nếu PCL đã sửa, thả cả PCL vào: số thùng và số mét sẽ theo PCL.">PCL 有改過就一起放進來，箱號和米數會以 PCL 為準。</span></label>
 <ul id="files"></ul>
+<label style="margin:14px 0"><span data-vi="Dán phiếu tra cứu (chép cả dòng tiêu đề), hoặc thả file phiếu vào ô trên">貼上查詢單（連表頭一起複製），或把查詢單檔案放進上面</span><textarea id="paste" rows="3" spellcheck="false"></textarea></label>
 <p class="mut" data-vi="File chỉ được đọc trên máy này, không gửi đi đâu. Khách mới: thả một file khai báo cũ để lấy thông tin cố định.">檔案只在這台電腦上讀取，不會上傳。新客戶可放一份舊的報關檔，會帶入代表人、付款條件、港口等固定資料。</p></section>
 
 <style>
@@ -60,6 +61,9 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <details><summary data-vi="Tiêu chuẩn đóng thùng: mét, N.W., G.W. mỗi thùng">裝箱標準：每箱米數、淨重、毛重</summary><div class="scroll"><table id="spec"></table></div></details>
 <details><summary data-vi="Chuyển cài đặt sang máy khác">把設定搬到別台電腦</summary><div class="row"><button id="exp" data-vi="Xuất cài đặt">匯出設定</button><label class="fbtn" style="color:var(--ink);font-size:16px"><span data-vi="Nhập cài đặt">匯入設定</span><input type="file" id="imp" accept=".json" style="width:1px;opacity:0;min-height:0;padding:0"></label></div></details></section>
 
+<style>#diff h3{font-size:16px;margin:16px 0 4px}#diff ul{list-style:none;margin:0;padding:0}#diff li label{display:flex;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:15px;cursor:pointer;overflow-wrap:anywhere}#diff li input{width:20px;height:20px;min-height:0;margin:0;flex:none}#diff li span{flex:1}#diff li em{font-style:normal;font-size:14px;color:var(--mut);flex:none}</style>
+<section><h2 data-vi="Khác biệt giữa PI và phiếu tra cứu">PI 和查詢單的差異</h2><div id="diff"></div></section>
+
 <style>#chk{list-style:none;margin:0 0 16px;padding:0}#chk li{padding:7px 0;border-bottom:1px solid var(--line)}#chk b{margin-right:8px}.e b{color:var(--red)}.w b{color:var(--amb)}.o b{color:var(--ok)}#msg{min-height:24px;margin-top:10px}</style>
 <section><h2 data-vi="4. Kiểm tra và tải xuống">4. 檢查與下載</h2><ul id="chk"></ul>
 <div class="row"><button class="main" id="dlP" data-vi="Tải PCL">下載 PCL</button><button class="main" id="dlD" data-vi="Tải bộ khai báo">下載報關檔</button></div><div id="msg" role="status"></div></section>
@@ -68,9 +72,13 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <!--/LIBS-->
-<script>
+<script type="module">
+import {readBook as readAny} from './src/readbook.js';
+import {readPI} from './src/pi.js';
+import {readQuerySheet,readQueryText,qtyOf} from './src/query.js';
+import {canGenerate,differences,forBuild} from './src/app-compare.js';
 {
-const VERSION='1.1';
+const VERSION='1.2';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/,/g,''));return isFinite(n)?n:null};
@@ -84,7 +92,7 @@ const BLANK={pclCust:'',pclTo:'',pclMemo:'',maker:'',mr:25,rep:'',pos:'',pay:'',
 const get=(k)=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let profs={...structuredClone(DEFAULTS),...(get('pcl.profiles')||{})};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const fresh=()=>({cust:'',pi:null,rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:''}});
+const fresh=()=>({cust:'',pi:null,query:null,ack:[],rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:''}});
 let S=fresh(),hist=[];
 const prof=()=>profs[S.cust]||BLANK;
 const saveProf=()=>put('pcl.profiles',profs);
@@ -117,36 +125,13 @@ async function readBook(buf){
 }
 const txt=v=>v==null?'':String(v).trim();
 const ITEM=/^([\d.]+)\s*mm\s*(HOOK|LOOP)\b/i;
-const secOf=s=>/HOOK\s*&\s*LOOP\s*$/i.test(s)?'HL':/^HOOK\s*ONLY/i.test(s)?'H':/^LOOP\s*ONLY/i.test(s)?'L':'';
-const matOf=s=>/NYLON|\bNY\b/i.test(s)?'NY':'TN';
 
-function parsePI(rows){
- const o={items:[],odd:[],pay:'',ctns:null,m:null,amt:null};let hd=null,head='',brand='',mat='NY',sec='';
- const right=(r,c)=>{for(let k=c+1;k<c+4;k++)if(txt(rows[r]?.[k]))return txt(rows[r][k]);return''};
- for(let r=1;r<rows.length;r++){const R=rows[r];if(!R)continue;
-  if(!hd){
-   for(let c=1;c<R.length;c++){const s=txt(R[c]);
-    if(/^P\/I\s*NO/i.test(s))o.pino=right(r,c);else if(/^P\/O\s*NO/i.test(s))o.po=right(r,c);
-    else if(/^MESSERS/i.test(s)){o.buyer=right(r,c);o.a1=txt(rows[r+1]?.[c+1]);o.a2=txt(rows[r+2]?.[c+1])}
-    else if(/^PAYMENT/i.test(s))o.pay=right(r,c);
-    else if(/^DELIVERY/i.test(s)){const m=/([A-Z]{3})[A-Z]*\.?\s*(\d{1,2})\w*,?\s*(\d{4})/i.exec(right(r,c)),i=m?'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.indexOf(m[1].toUpperCase()):-1;if(i>=0)o.pdate=`${m[3]}/${String(i/3+1).padStart(2,'0')}/${m[2].padStart(2,'0')}`}}
-   const f=re=>R.findIndex(v=>re.test(txt(v)));
-   if(f(/^DESCRIPTION/i)>0&&f(/^QUANTITY/i)>0)hd={d:f(/^DESCRIPTION/i),q:f(/^QUANTITY/i),c:f(/^CTNS?/i),p:f(/^UNIT\s+PRICE/i),n:f(/^PO\s*NO/i)};
-   continue}
-  if(R.some(v=>/^(SUB-?)?TOTAL|^GRAND TOTAL/i.test(txt(v)))){if(o.m==null){o.m=num(R[hd.q]);o.ctns=hd.c>0?num(R[hd.c]):null;o.amt=num(R[hd.p+1])}continue}
-  const d=txt(R[hd.d]),q=num(R[hd.q]);
-  if(/^SAY TOTAL|^REMARK/i.test(d))break;
-  if(q>0&&d){
-   const m=ITEM.exec(d);if(!m){o.odd.push(`${r}: ${d}`);continue}
-   const face=m[2].toUpperCase()==='HOOK'?'H':'L',mid=[];
-   for(let c=hd.d+1;c<(hd.n>0?hd.n:hd.q);c++)if(txt(R[c]))mid.push(txt(R[c]));
-   const po=hd.n>0?txt(R[hd.n]):'',from=/from\s*(\S+)/i.exec(po)?.[1]||'';
-   o.items.push({ord:o.items.length,head,brand,mat,sec:sec||face,w:m[1],f:face,code:mid[0]||'',color:mid.slice(1).join(' '),m:q,unit:txt(R[hd.q+1])||'M',ctn:hd.c>0?num(R[hd.c]):null,price:num(R[hd.p]),from});
-  }else if(d){const b=/["“](.+?)["”]/.exec(d);
-   if(b){head=d;brand=b[1].trim();mat=matOf(d);sec=''}else if(secOf(d)&&!/TAPE/i.test(d))sec=secOf(d)}
- }
- return hd&&o.items.length?o:null;
+function takePI(sheets){ // 讀檔在 src/pi.js；這裡只轉成裝箱表要的格式
+ const r=readPI(sheets);if(!r.items.length)return null;
+ return{...r.header,items:forBuild(r.items),raw:r.items,odd:r.unknown,totals:r.totals,ctns:r.stated.ctn,m:r.stated.qty,amt:r.stated.amount};
 }
+// 舊的讀法從 1 起算、不含隱藏工作表；.xls 用新的讀檔再轉成同樣形狀
+const from1=sh=>sh.filter(s=>!s.hidden).map(s=>({name:s.name,rows:[,...s.rows.map(r=>r&&[,...r])]}));
 function parsePCL(rows){
  const o={rows:[],po:'',no:'',pdate:'',rev:''};let on=false,cur={brand:'',mat:'NY',sec:'H'},from='',gap='',last=null;
  for(let r=1;r<rows.length;r++){const R=rows[r];if(!R)continue;const a=txt(R[1]),d=txt(R[4]);
@@ -213,8 +198,23 @@ const addM=(s,k)=>{let[y,m,d]=s.split('-').map(Number);const t=new Date(Date.UTC
 const nameOf=(w,up)=>`${w.items[0].w}${up?'MM':'mm'} ${w.items.length>1?'HOOK & LOOP':FACE[w.items[0].f]}`;
 const col=i=>(i.code+' '+i.color).trim();
 
+const BLOCK=['這個客戶可以比對，還不能產生文件','Khách này so sánh được, chưa tạo được chứng từ'];
+const blocked=()=>!!S.pi&&!canGenerate(S.pi.raw).ok;
+const diffs=()=>S.pi&&S.query?differences(S.pi.raw,S.query):null;
+const open=d=>d?d.keys.filter(k=>!S.ack.includes(k)).length:0;
+const UNIT={M:['米','mét'],Y:['碼','yard'],PC:['個','cái']},unit=u=>L(...UNIT[u]);
+const piText=()=>{const t=S.pi.totals;return`${fmt(S.pi.raw.length)} ${L('項','mục')}, ${fmt(t.ctn,t.ctn%1?1:0)} ${L('箱','thùng')}, ${Object.entries(t.qty).map(([u,q])=>fmt(q)+' '+unit(u)).join(' + ')}`};
+function drawDiff(d){
+ if(!d)return`<p class="mut">${S.query?L('已有查詢單，再放入 PI 就會比對。','Đã có phiếu tra cứu, thả PI vào để so sánh.'):L('還沒和查詢單比對','Chưa so với phiếu tra cứu')}</p>`;
+ const n=x=>fmt(x,x%1?1:0),ctn=x=>`${x==null?'-':n(x)} ${L('箱','thùng')}`;
+ const P=i=>`${i.desc} ${i.colorCode}, ${n(i.qty)} ${unit(i.unit)}, ${ctn(i.ctn)}${i.from?`, FROM ${i.from}`:''}`,Q=r=>`${r.partNo} ${r.colorCode}, ${n(r.rollLen)} × ${n(r.rolls)}, ${ctn(r.ctn)}`;
+ const T={size:['尺寸不符','Khác kích thước'],pi:['PI 有、查詢單沒有','Có trong PI, không có trong phiếu'],query:['查詢單有、PI 沒有','Có trong phiếu, không có trong PI']};
+ let k=0;return`<p>${L(`相符 ${d.matched} 項，差異 ${d.keys.length} 項`,`Khớp ${d.matched} mục, khác ${d.keys.length} mục`)}</p>`+d.groups.filter(g=>g.list.length).map(g=>`<h3>${L(...T[g.id])}</h3><ul>${g.list.map(x=>`<li><label><input type="checkbox" id="ack-${k++}" data-ack="${esc(x.key)}"${S.ack.includes(x.key)?' checked':''}><span>${x.item?esc('PI: '+P(x.item)):''}${x.item&&x.row?'<br>':''}${x.row?esc(L('查詢單: ','Phiếu: ')+Q(x.row)):''}</span><em>${L('已確認','Đã xác nhận')}</em></label></li>`).join('')}</ul>`).join('');
+}
+
 function checks(){
  const c=[],E=(z,v)=>c.push(['e',L(z,v)]),W=(z,v)=>c.push(['w',L(z,v)]),O=(z,v)=>c.push(['o',L(z,v)]);
+ if(blocked()){E(...BLOCK);if(S.pi.odd.length)E('PI 有看不懂的品項：'+S.pi.odd.join('；'),'PI có dòng không đọc được: '+S.pi.odd.join('; '));return c}
  if(!S.rows.length)return[['w',L('還沒有資料，先放入 PI。','Chưa có dữ liệu, hãy thả PI vào.')]];
  const ns=numbered(),ws=ns.filter(w=>!w.off),t=totals(ws),p=S.pi,sp=prof().spec;
  const nm=w=>nameOf(w,1)+' '+w.items[0].code;
@@ -373,7 +373,7 @@ function render(){
  $('undo').disabled=!hist.length;
  $('files').innerHTML=S.files.map(f=>`<li class="${f.ok?'o':'e'}"><b style="color:var(--${f.ok?'ok':'red'})">${f.ok?'✓':'✕'}</b> ${esc(f.n)}：${esc(L(...f.t))}</li>`).join('');
  const ns=numbered();let h=`<thead><tr>${[L('起始箱號','Từ thùng'),L('到','Đến'),L('品名','Tên hàng'),L('色號','Màu'),L('米數','Mét'),L('箱數','Số thùng'),L('米/箱','Mét/thùng'),L('淨重/箱','N.W./thùng'),L('毛重/箱','G.W./thùng'),L('單價 USD','Đơn giá'),''].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
- let band='';if(!ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:28px 6px">${L('放入 PI 後，這裡會自動排好每一列的箱號、箱數和重量。','Sau khi thả PI, số thùng và trọng lượng sẽ tự điền ở đây.')}</td></tr>`;
+ let band='';if(!ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:28px 6px">${blocked()?esc(piText()+'. '+L(...BLOCK)):L('放入 PI 後，這裡會自動排好每一列的箱號、箱數和重量。','Sau khi thả PI, số thùng và trọng lượng sẽ tự điền ở đây.')}</td></tr>`;
  ns.forEach((w,r)=>{const b=w.brand+w.sec+w.from+w.mat;if(b!==band){band=b;h+=`<tr class="band"><td colspan="11">${esc(w.mat)} ${L({HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec],SEC[w.sec])}，${esc(w.brand)}${w.from?`，FROM ${esc(w.from)}`:''}</td></tr>`}
   if(w.skip||w.off)h+=`<tr class="gap"><td colspan="11"><div class="row" style="flex-wrap:nowrap"><span style="white-space:nowrap">${w.off?L('延後','Hoãn')+` ${w.s}~${w.e}`:L('空號','Trống')+` ${w.skip.join('~')}`}</span><input id="gap-${r}" value="${esc(w.gap)}" placeholder="${esc(L('PCL 上要寫的說明，例：C/NO 61~80: 102mm HOOK&LOOP*20 箱 延後','Ghi chú trên PCL'))}" aria-label="${L('空號說明','Ghi chú')}"></div></td></tr>`;
   w.items.forEach((i,k)=>{const lb=nameOf(w,1)+' '+i.code;h+=`<tr class="${w.off?'off':''}">`+(k?'<td></td><td></td>':`<td style="width:86px">${inp('start-'+r,w.s,w.s==null,L('起始箱號','Từ thùng')+' '+lb)}</td><td class="n">${w.e??''}</td>`)+`<td style="white-space:nowrap">${esc(i.w)}mm ${FACE[i.f]}</td><td>${esc(col(i))}</td><td style="width:104px">${inp(`m-${r}-${k}`,i.m,!i.m,L('米數','Mét')+' '+lb)}</td>`+(k?'<td></td>':`<td style="width:78px">${inp('ctn-'+r,w.ctn,!w.ctn||w.ctn%1,L('箱數','Số thùng')+' '+lb)}</td>`)+`<td class="n">${w.ctn?fmt(i.m/w.ctn,(i.m/w.ctn)%1?1:0):''}</td>`+(k?'<td></td><td></td>':`<td style="width:80px">${inp('nw-'+r,w.nw,!w.nw,'N.W. '+lb)}</td><td style="width:80px">${inp('gw-'+r,w.gw,!w.gw,'G.W. '+lb)}</td>`)+`<td class="n">${i.price??''}</td><td>${k?'':`<button data-off="${r}">${w.off?L('恢復','Xuất lại'):L('延後','Hoãn')}</button>`}</td></tr>`})});
@@ -383,9 +383,10 @@ function render(){
  const p=prof();$('prof').innerHTML=S.cust?PROF.map(([k,z,v,ty])=>`<label${ty==='area'?' style="grid-column:1/-1"':''}>${L(z,v)}${ty==='area'?`<textarea id="prof-${k}" rows="8">${esc(p[k])}</textarea>`:ty==='img'?`<input id="prof-img" type="file" accept="image/png,image/jpeg">`:`<input id="prof-${k}" value="${esc(p[k])}">`}</label>`).join(''):`<p class="mut">${L('放入 PI 後顯示。','Hiện sau khi thả PI.')}</p>`;
  $('spec').innerHTML=S.cust?`<tr><th>${L('規格','Quy cách')}</th><th>${L('每箱每面米數','Mét/mặt/thùng')}</th><th>N.W.</th><th>G.W.</th></tr>`+Object.entries(p.spec).map(([k,v])=>{const[m,w,s]=k.split('|');return`<tr><td>${esc(m)} ${esc(w)}mm ${SEC[s]}</td>${v.map((x,i)=>`<td><input data-spec="${esc(k)}" data-i="${i}" id="spec-${esc(k)}-${i}" value="${x??''}" aria-label="${esc(k)}"></td>`).join('')}</tr>`}).join(''):'';
  const c=checks(),rank={e:0,w:1,o:2};c.sort((a,b)=>rank[a[0]]-rank[b[0]]);
+ const d=diffs();$('diff').innerHTML=drawDiff(d);if(open(d))c.unshift(['e',L(`PI 和查詢單還有 ${open(d)} 項差異沒確認。`,`Còn ${open(d)} khác biệt giữa PI và phiếu chưa xác nhận.`)]);
  $('chk').innerHTML=c.map(([k,x])=>`<li class="${k}"><b>${{e:L('要處理','Phải sửa'),w:L('留意','Lưu ý'),o:L('正確','Đúng')}[k]}</b>${esc(x)}</li>`).join('');
  const bad=numbered().some(w=>!w.off&&(!w.ctn||w.ctn%1||!w.nw||!w.gw||w.s==null));
- $('dlP').disabled=!S.rows.length||bad;$('dlD').disabled=!S.rows.length||c.some(x=>x[0]==='e');
+ $('dlP').disabled=blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
 }
 const persist=()=>put('pcl.draft',S);
 let pend=0;function update(){persist();clearTimeout(pend);pend=setTimeout(()=>{const a=document.activeElement?.id;render();const e=a&&$(a);if(e&&e!==document.activeElement){e.focus();if(e.select&&/^(start|m|ctn|nw|gw)-/.test(a))e.select()}},0)}
@@ -395,32 +396,37 @@ function setCust(b){const u=b.toUpperCase();let k=Object.keys(profs).find(k=>new
  if(!k){k=u.split(/[\s,]+/).slice(0,2).join(' ');profs[k]={...structuredClone(BLANK),pclCust:k,mark:u.split(/\s+/)[0]};saveProf()}S.cust=k}
 
 async function take(list){
- mark();const got={};
- for(const f of list){let t,ok=true;
-  try{if(!/\.xls[xm]$/i.test(f.name))throw Error('type');
-   const sh=await readBook(await f.arrayBuffer()),all=s=>s.rows.slice(0,25).flat().map(txt).join('\n');
+ mark();const got={};let newQ=null;
+ for(const f of list){let t,q,ok=true;
+  try{if(!/\.xls[xm]?$/i.test(f.name))throw Error('type');
+   const buf=await f.arrayBuffer(),any=readAny(new Uint8Array(buf)),sh=/\.xls$/i.test(f.name)?from1(any):await readBook(buf),all=s=>s.rows.slice(0,25).flat().map(txt).join('\n');
    const old=sh.find(s=>/SALES CONTRACT/i.test(all(s))),pi=sh.find(s=>/PROFORMA INVOICE/i.test(all(s))),pc=sh.find(s=>/PACKING LIST/i.test(all(s))&&/C\/NO/i.test(all(s)));
    if(old){got.old=parseOld(sh);ok=!!got.old;t=ok?['舊報關檔，只取固定資料','File khai báo cũ, chỉ lấy thông tin cố định']:['讀不到買方資料','Không đọc được bên mua']}
-   else if(pi){got.pi=parsePI(pi.rows);ok=!!got.pi;t=ok?[`PI，${got.pi.items.length} 項`,`PI, ${got.pi.items.length} mục`]:['像 PI，但找不到品項表','Giống PI nhưng không thấy bảng hàng']}
+   else if(pi){got.pi=takePI(any);ok=!!got.pi;t=ok?[`PI，${got.pi.raw.length} 項`,`PI, ${got.pi.raw.length} mục`]:['像 PI，但找不到品項表','Giống PI nhưng không thấy bảng hàng']}
+   else if((q=readQuerySheet(any)).length){newQ=q;t=[`查詢單，${newQ.length} 項`,`Phiếu tra cứu, ${newQ.length} mục`]}
    else if(pc){got.pcl=parsePCL(pc.rows);ok=!!got.pcl;t=ok?[`PCL，${got.pcl.rows.length} 列`,`PCL, ${got.pcl.rows.length} dòng`]:['像 PCL，但找不到裝箱列','Giống PCL nhưng không thấy dòng hàng']}
-   else{ok=false;t=['認不出是 PI、PCL 或報關檔','Không nhận ra PI, PCL hay file khai báo']}
-  }catch(e){ok=false;t=/type/.test(e.message)?['只能讀 .xlsx，舊的 .xls 請先另存新檔','Chỉ đọc .xlsx, hãy lưu lại file .xls']:['檔案打不開，可能有密碼或損壞','Không mở được file']}
+   else{ok=false;t=['認不出是 PI、查詢單、PCL 或報關檔','Không nhận ra PI, phiếu tra cứu, PCL hay file khai báo']}
+  }catch(e){ok=false;t=/type/.test(e.message)?['只能讀 Excel 檔（.xls、.xlsx）','Chỉ đọc được file Excel (.xls, .xlsx)']:['檔案打不開，可能有密碼或損壞','Không mở được file']}
   S.files=[...S.files.filter(x=>x.n!==f.name),{n:f.name,ok,t}].slice(-6)}
  if(got.old){setCust(got.old.buyer);const isNew=!DEFAULTS[S.cust];const{buyer,...x}=got.old;for(const k in x)if(isNew||!prof()[k])profs[S.cust][k]=x[k];saveProf()}
- if(got.pi){const p=got.pi,h=S.ship;S.pi=p;setCust(p.buyer||'?');
-  const other=h.po&&h.po!==p.po;if(other){h.vessel=h.etd=h.rev='';if(!got.pcl){S.rows=[];S.src=''}}
+ if(got.pi){const p=got.pi,h=S.ship;S.pi=p;S.ack=[];setCust(p.buyer||'?');
+  const other=h.po&&h.po!==p.po;if(other){S.query=null;h.vessel=h.etd=h.rev='';if(!got.pcl){S.rows=[];S.src=''}}
   Object.assign(h,{pino:p.pino||'',po:p.po||'',buyer:p.buyer||'',a1:p.a1||'',a2:p.a2||''});if(other||!h.pclno)h.pclno=p.pino||'';if(other||!h.pdate)h.pdate=p.pdate||'';
-  if(S.src!=='pcl'&&!got.pcl){S.rows=build(p);S.src='pi'}}
+  if(S.src!=='pcl'&&!got.pcl){S.rows=blocked()?[]:build(p);S.src='pi'}}
  if(got.pcl){const c=got.pcl;S.rows=c.rows;S.src='pcl';S.pclPo=c.po;S.ship.pclno=c.no||S.ship.pclno;S.ship.pdate=c.pdate||S.ship.pdate;S.ship.rev=c.rev||S.ship.rev;if(!S.ship.po)S.ship.po=c.po;S.rows.forEach(learn)}
+ if(newQ){S.query=newQ;S.ack=[]}
  if(S.src==='pcl')match();
  update();
 }
 
 /* 事件 */
+$('paste').addEventListener('input',e=>{const t=e.target.value;if(!t.trim())return;const q=readQueryText(t),n=L('貼上的查詢單','Phiếu đã dán');if(q.length){mark();S.query=q;S.ack=[];e.target.value=''}
+ S.files=[...S.files.filter(x=>!x.paste),{n,paste:true,ok:!!q.length,t:q.length?[`${q.length} 項`,`${q.length} mục`]:['讀不到，請連表頭（料號、顏色、卷長、片捲數、箱數）一起複製','Không đọc được, hãy chép cả dòng tiêu đề']}].slice(-6);update()});
 document.addEventListener('change',async ev=>{const e=ev.target,id=e.id;
  if(id==='file'){const l=[...e.files];e.value='';if(l.length)await take(l);return}
  if(id==='imp'){try{const j=JSON.parse(await e.files[0].text());if(!j.profiles)throw 0;for(const[k,v]of Object.entries(j.profiles))profs[k]={...structuredClone(BLANK),...v};saveProf();say(L('設定已匯入。','Đã nhập cài đặt.'))}catch{say(L('這不是本工具匯出的設定檔。','File cài đặt không đúng.'))}e.value='';return update()}
  if(e.dataset.spec){const v=num(e.value);if(v>0){profs[S.cust].spec[e.dataset.spec][+e.dataset.i]=v;saveProf()}return update()}
+ if(e.dataset.ack){mark();S.ack=e.checked?[...S.ack,e.dataset.ack]:S.ack.filter(k=>k!==e.dataset.ack);return update()}
  const[a,b,c]=id.split('-');
  if(a==='ship'){mark();S.ship[b]=e.value.trim();return update()}
  if(a==='prof'){if(b==='img'){const f=e.files[0];if(f){const r=new FileReader();r.onload=()=>{profs[S.cust].img=r.result;saveProf();say(L('嘜頭照片已更換。','Đã đổi ảnh.'))};r.readAsDataURL(f)}return}
@@ -442,7 +448,7 @@ let dl=null,framed=!!window.claude?.use;if(framed)window.claude.use('downloads')
 async function save(name,blob){try{if(dl)await dl.save({filename:name,data:blob});else if(framed){say(L('這個畫面還不能下載，請稍等再按一次。','Chưa tải được, hãy thử lại.'));return}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3e4)}say(L('已產生：','Đã tạo: ')+name)}catch{say(L('沒有下載，請再按一次。','Chưa tải, hãy bấm lại.'))}}
 async function out(fn,name){try{const wb=await fn();wb.creator='LOVETEX';const b=await wb.xlsx.writeBuffer();const pg=wb.worksheets.map(w=>`${w.name.trim()} ${w.pages||1}`).join(L('、',', '));await save(name,new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));if($('msg').textContent.endsWith(name))say($('msg').textContent+L('　列印張數：','  Số trang in: ')+pg)}catch(e){console.error(e);say(L('產生失敗：','Lỗi: ')+e.message)}}
 const D=$('drop');for(const x of['dragover','drop'])addEventListener(x,e=>e.preventDefault());D.addEventListener('dragover',()=>D.classList.add('on'));D.addEventListener('dragleave',()=>D.classList.remove('on'));addEventListener('drop',e=>{D.classList.remove('on');if(e.dataTransfer?.files.length)take([...e.dataTransfer.files])});
-const start=d=>{lang=get('pcl.lang')||'zh';const s=d?.S||get('pcl.draft');if(s?.ship&&Array.isArray(s.rows))S={...fresh(),...s};render()};
+const start=d=>{lang=get('pcl.lang')||'zh';const s=d?.S||get('pcl.draft');if(s?.ship&&Array.isArray(s.rows))S={...fresh(),...s};if(S.pi&&!S.pi.raw)S.pi=null,S.files=[];render()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));if(hot?.ready)hot.ready(start);else start(hot?.data);
 }
 </script></body></html>
