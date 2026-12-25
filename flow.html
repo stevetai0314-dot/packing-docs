@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>出貨文件流程圖</title>
-<meta name="claude:search" content="A bilingual Chinese and Vietnamese flow chart of export shipping documents: proforma invoice, internal order list, packing list and customs file. Shows what each document is for, how a swapped shipment changes them, and four questions with answers to tap and copy. White page with black boxes and red marks. Also: quy trình chứng từ xuất hàng, shipping document process map.">
+<meta name="claude:search" content="A bilingual Chinese and Vietnamese flow chart of export shipping documents: proforma invoice, internal order list, packing list and customs file. Shows what each document is for, how a swapped shipment changes them. White page with black boxes and red marks. Also: quy trình chứng từ xuất hàng, shipping document process map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f0f10);--ink:light-dark(#111,#f3f3f1);--mut:light-dark(#55585c,#b0b3b7);--line:light-dark(#111,#d9d9d6);--soft:light-dark(#f1f1ef,#1d1e20);--red:light-dark(#c9002b,#ff6f86);--inv:light-dark(#fff,#111)}
@@ -40,7 +40,7 @@ section{border-top:4px solid var(--ink);margin-top:44px;padding-top:16px}
  <div class="col">
   <div class="box"><b>2. 查詢單</b><i lang="vi">Phiếu tra cứu đơn hàng (nội bộ)</i><p>看要做什麼、庫存夠不夠<i lang="vi">Xem cần làm gì, tồn kho đủ không</i></p><p>料號、捲數、箱數<i lang="vi">Mã hàng, số cuộn, số thùng</i></p></div>
   <div class="arr"><span>料號、箱數<i lang="vi">Mã hàng, số thùng</i></span></div>
-  <div class="box"><b>3. PCL（包嘜）</b><i lang="vi">Packing list nội bộ</i><p>告訴倉庫怎麼裝箱<i lang="vi">Hướng dẫn kho đóng thùng</i></p><p>箱號、重量、嘜頭<i lang="vi">Số thùng, trọng lượng, shipping mark</i></p><p>這份就是正式出貨細項，沒有單價<i lang="vi">Đây là chi tiết xuất hàng chính thức, không có đơn giá</i></p></div>
+  <div class="box"><b>3. PCL（包嘜）</b><i lang="vi">Packing list nội bộ</i><p>告訴倉庫怎麼裝箱<i lang="vi">Hướng dẫn kho đóng thùng</i></p><p>箱號、重量、嘜頭<i lang="vi">Số thùng, trọng lượng, shipping mark</i></p><p>重量用重量表；空運、新產品要重新確認，包裝好就給業務<i lang="vi">Trọng lượng theo bảng; hàng đi máy bay hoặc sản phẩm mới phải xác nhận lại, đóng gói xong báo ngay cho kinh doanh</i></p><p>這份就是正式出貨細項，沒有單價<i lang="vi">Đây là chi tiết xuất hàng chính thức, không có đơn giá</i></p></div>
   <div class="arr"><span>品項、箱號、重量<i lang="vi">Mặt hàng, số hiệu thùng, trọng lượng</i></span></div>
  </div>
  <div class="box wide" style="border-color:var(--red)"><b>4. 業務填單價</b><i lang="vi">Kinh doanh điền đơn giá</i><p>照 PCL 的出貨細項逐項填，可以用格子，也可以用文字<i lang="vi">Điền theo từng mục trên PCL, bằng ô hoặc bằng văn bản</i></p><p>工廠和業務之間、業務和報關之間，用「交接檔」傳給下一位<i lang="vi">Giữa xưởng, kinh doanh và khai báo: gửi "file bàn giao" cho người tiếp theo</i></p></div>
@@ -57,40 +57,13 @@ section{border-top:4px solid var(--ink);margin-top:44px;padding-top:16px}
 .note{background:var(--soft);padding:14px 16px;margin-top:12px;border-radius:6px}
 </style>
 <section><h2>調貨的例子</h2><i lang="vi">Ví dụ khi đổi hàng</i>
+<div class="box"><b>要調貨時，先問客戶再改文件</b><i lang="vi">Khi đổi hàng: hỏi khách trước, sửa chứng từ sau</i><p>1. 通知業務<i lang="vi">Báo cho kinh doanh</i></p><p>2. 業務給客戶確認<i lang="vi">Kinh doanh xác nhận với khách</i></p><p>3. 客戶同意後，才改 PI 和包嘜<i lang="vi">Khách đồng ý rồi mới sửa PI và packing list</i></p></div>
+<div style="height:12px"></div>
 <div class="swap">
  <div class="box out"><b>延後，沒有出</b><i lang="vi">Giao sau, lần này không xuất</i><strong>− 20 箱</strong><p>102mm HOOK + LOOP，B160<i lang="vi">20 thùng, số 61–80</i></p></div>
  <div class="box in"><b>從 429 轉來</b><i lang="vi">Chuyển từ đơn 429 sang</i><strong>+ 20 箱</strong><p>50mm HOOK，0840<i lang="vi">20 thùng, số 554–573</i></p></div>
 </div>
 <div class="note">總箱數調貨前後都是 824，只看總數看不出換了貨，要逐項比對。<i lang="vi">Tổng số thùng trước và sau vẫn là 824. Chỉ nhìn tổng thì không biết đã đổi hàng, phải so từng dòng.</i></div></section>
 
-<style>
-fieldset{border:0;border-top:1px solid var(--mut);margin:0;padding:16px 0 20px}legend{float:left;width:100%;font-size:19px;font-weight:700;padding:0;margin-bottom:10px;line-height:1.35}legend i{font-weight:400}
-.op{clear:both;display:flex;flex-wrap:wrap;gap:8px}.op label{border:2px solid var(--line);border-radius:6px;padding:8px 14px;min-height:44px;cursor:pointer;line-height:1.3}
-.op input{position:absolute;opacity:0}.op label:has(:checked){background:var(--ink);color:var(--inv)}.op label:has(:checked) i{color:inherit}.op label:has(:focus-visible){outline:3px solid light-dark(#1769d2,#7db5ff)}
-textarea{clear:both;display:block;font:inherit;width:100%;min-height:52px;margin-top:10px;padding:9px 11px;border:1px solid var(--mut);border-radius:6px;background:var(--bg);color:var(--ink)}
-button{font:inherit;font-weight:700;min-height:48px;padding:8px 20px;border:0;border-radius:6px;background:var(--red);color:var(--inv);cursor:pointer;line-height:1.25}button i{color:inherit;font-weight:400}#ok{margin-left:12px}
-</style>
-<section><h2>要請同事確認的事</h2><i lang="vi">Những việc cần đồng nghiệp xác nhận</i>
-<form id="f"></form><button id="copy" type="button">複製答案<i lang="vi">Sao chép câu trả lời</i></button><span id="ok" role="status"></span></section>
 </main>
-<script>
-{
-const Q=[
-['q1','調貨決定後，最先改哪一份？','Khi quyết định đổi hàng, bạn sửa file nào trước?',[['PI','PI'],['PCL','PCL'],['同時改','Sửa cùng lúc'],['不一定','Tùy trường hợp']]],
-['q2','報關檔做好後，還常常要手動改什麼？','Sau khi làm xong bộ khai báo, bạn thường phải sửa tay những gì?',[['不用改','Không cần sửa'],['品名','Tên hàng'],['重量','Trọng lượng'],['其他，請寫下來','Khác, xin ghi rõ']],1],
-['q3','每個客戶的訂單都能匯出查詢單嗎？','Đơn của khách nào cũng xuất được phiếu tra cứu không?',[['都可以','Được hết'],['部分可以','Một số được'],['不行','Không được']]],
-['q4','每箱的淨重、毛重，是從哪裡來的？','N.W. và G.W. mỗi thùng lấy từ đâu?',[['重量表','Bảng trọng lượng'],['看以前的單','Xem đơn cũ'],['實際秤','Cân thực tế']],1]];
-const $=i=>document.getElementById(i),K='flow.answers';
-$('f').innerHTML=Q.map(([id,z,v,o,m],n)=>`<fieldset><legend>${n+1}. ${z}<i lang="vi">${v}</i></legend><div class="op">${o.map(([a,b],k)=>`<label><input type="${m?'checkbox':'radio'}" name="${id}" id="${id}-${k}" value="${a}">${a}${a===b?'':`<i lang="vi">${b}</i>`}</label>`).join('')}</div><textarea id="${id}-t" rows="1" aria-label="${z}" placeholder="補充說明 / Ghi chú thêm"></textarea></fieldset>`).join('');
-const all=()=>[...$('f').querySelectorAll('input,textarea')];
-const state=()=>Object.fromEntries(all().map(e=>[e.id,e.type==='textarea'?e.value:e.checked]));
-const load=s=>{if(s)for(const e of all())if(e.id in s)e.type==='textarea'?e.value=s[e.id]:e.checked=s[e.id]};
-try{load(JSON.parse(localStorage.getItem(K)))}catch{}
-$('f').addEventListener('input',()=>{try{localStorage.setItem(K,JSON.stringify(state()))}catch{}});
-$('f').addEventListener('submit',e=>e.preventDefault());
-$('copy').addEventListener('click',async()=>{
- const t=Q.map(([id,z],n)=>{const a=all().filter(e=>e.name===id&&e.checked).map(e=>e.value),x=$(id+'-t').value.trim();return`${n+1}. ${z}\n   ${a.join('、')||'（沒有回答）'}${x?'\n   '+x:''}`}).join('\n');
- try{await navigator.clipboard.writeText(t);$('ok').textContent='已複製 / Đã sao chép'}catch{$('ok').textContent='無法複製，請截圖 / Không sao chép được, hãy chụp màn hình'}});
-const h=window.claude?.hot;h?.snapshot?.(()=>state());h?.ready?.(load);
-}
-</script></body></html>
+</body></html>
