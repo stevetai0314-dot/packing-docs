@@ -14,6 +14,7 @@ export function openOrder(text) {
   for (const w of o.rows) {
     if (!isObj(w) || !Array.isArray(w.items) || !w.items.length) return null;
     for (const k of ['start', 'ctn', 'nw', 'gw']) w[k] = n(w[k]);
+    if ('short' in w && !(Number.isInteger(w.short) && w.short > 0 && isObj(w.full) && n(w.full.ctn) > w.short && Array.isArray(w.full.m) && w.full.m.length === w.items.length && w.full.m.every(x => typeof x === 'number'))) for (const k of ['short', 'full', 'front']) delete w[k];
     for (const i of w.items) {
       if (!isObj(i) || !['M', 'Y', 'PC'].includes(i.unit)) return null;
       i.m = n(i.m) ?? 0; i.price = n(i.price);
@@ -23,6 +24,9 @@ export function openOrder(text) {
   if (o.pi && (!Array.isArray(o.pi.raw) || !Array.isArray(o.pi.items) || !isObj(o.pi.totals))) return null;
   if (o.query && !Array.isArray(o.query)) return null;
   o.prices = Object.fromEntries(Object.entries(isObj(o.prices) ? o.prices : {}).map(([k, v]) => [k, n(v)]).filter(x => x[1] != null));
+  const snapOk = x => Array.isArray(x) && x.every(i => isObj(i) && Array.isArray(i.price));
+  if (o.confirm && !(typeof o.confirm.name === 'string' && snapOk(o.confirm.snap))) o.confirm = null;
+  if (o.check && !snapOk(o.check.snap)) o.check = null;
   return { order: o, profile: isObj(j.profile) ? j.profile : {}, savedAt: String(j.savedAt ?? '') };
 }
 

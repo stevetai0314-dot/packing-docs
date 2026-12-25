@@ -20,3 +20,8 @@ test('客戶固定資料：交接檔有寫的為準，空白不蓋掉本機的',
   assert.deepEqual(mergeProfile({rep:'舊',pay:'T/T',spec:{a:[1,2,3],b:[1,1,1]}},{rep:'新',pay:'',spec:{a:[4,5,6],c:['x',1,2]}}),{rep:'新',pay:'T/T',spec:{a:[4,5,6],b:[1,1,1]}});
   assert.deepEqual(mergeProfile(undefined,{rep:'新',spec:{}}),{rep:'新',spec:{}});
 });
+test('短出、業務確認跟著交接檔走；壞的內容清掉', () => {
+  const o=order(); Object.assign(o.rows[0],{ctn:1,short:1,front:false,full:{ctn:2,m:[200]}}); o.confirm={name:'A',at:'2026-12-25T07:00:00.000Z',po:'LT-1',snap:[]}; o.check=null;
+  assert.deepEqual(openOrder(text(o)).order,o);
+  o.rows[0].full={ctn:'x'}; o.confirm={name:'A'}; const r=openOrder(text(o)).order; assert.equal(r.rows[0].short,undefined); assert.equal(r.confirm,null);
+});

@@ -33,23 +33,19 @@ section{border-top:4px solid var(--ink);margin-top:44px;padding-top:16px}
 @media(max-width:560px){.three{grid-template-columns:1fr}.box{padding:10px}.box b{font-size:18px}body{font-size:16px}}
 </style>
 <div class="flow">
- <div class="col">
-  <div class="box"><b>1. PI</b><i lang="vi">Hóa đơn chiếu lệ</i><p>跟客戶確認訂單<i lang="vi">Xác nhận đơn hàng với khách</i></p><p>品名、數量、單價<i lang="vi">Tên hàng, số lượng, đơn giá</i></p></div>
-  <div class="arr long"><span>單價（先帶入，可以改）<i lang="vi">Đơn giá (điền sẵn, sửa được)</i></span></div>
- </div>
- <div class="col">
-  <div class="box"><b>2. 查詢單</b><i lang="vi">Phiếu tra cứu đơn hàng (nội bộ)</i><p>看要做什麼、庫存夠不夠<i lang="vi">Xem cần làm gì, tồn kho đủ không</i></p><p>料號、捲數、箱數<i lang="vi">Mã hàng, số cuộn, số thùng</i></p></div>
-  <div class="arr"><span>料號、箱數<i lang="vi">Mã hàng, số thùng</i></span></div>
-  <div class="box"><b>3. PCL（包嘜）</b><i lang="vi">Packing list nội bộ</i><p>告訴倉庫怎麼裝箱<i lang="vi">Hướng dẫn kho đóng thùng</i></p><p>箱號、重量、嘜頭<i lang="vi">Số thùng, trọng lượng, shipping mark</i></p><p>重量用重量表；空運、新產品要重新確認，包裝好就給業務<i lang="vi">Trọng lượng theo bảng; hàng đi máy bay hoặc sản phẩm mới phải xác nhận lại, đóng gói xong báo ngay cho kinh doanh</i></p><p>這份就是正式出貨細項，沒有單價<i lang="vi">Đây là chi tiết xuất hàng chính thức, không có đơn giá</i></p></div>
-  <div class="arr"><span>品項、箱號、重量<i lang="vi">Mặt hàng, số hiệu thùng, trọng lượng</i></span></div>
- </div>
- <div class="box wide" style="border-color:var(--red)"><b>4. 業務填單價</b><i lang="vi">Kinh doanh điền đơn giá</i><p>照 PCL 的出貨細項逐項填，可以用格子，也可以用文字<i lang="vi">Điền theo từng mục trên PCL, bằng ô hoặc bằng văn bản</i></p><p>工廠和業務之間、業務和報關之間，用「交接檔」傳給下一位<i lang="vi">Giữa xưởng, kinh doanh và khai báo: gửi "file bàn giao" cho người tiếp theo</i></p></div>
- <div class="arr wide"><span>出貨細項＋單價<i lang="vi">Chi tiết xuất hàng + đơn giá</i></span></div>
- <div class="box wide dark"><b>5. 報關檔</b><i lang="vi">Bộ chứng từ khai báo hải quan</i>
-  <div class="three"><div>銷售合約<i lang="vi">Hợp đồng mua bán</i></div><div>商業發票<i lang="vi">Hóa đơn thương mại</i></div><div>裝箱單<i lang="vi">Phiếu đóng gói</i></div></div></div>
- <div class="arr wide"><span>塞滿櫃子的客戶，要等上完櫃、確認短出<i lang="vi">Khách xếp đầy container: chờ xếp xong, xác nhận hàng xuất thiếu</i></span></div>
- <div class="box wide"><b>6. 印出、簽名、蓋章</b><i lang="vi">In ra, ký tên, đóng dấu</i></div>
+<div class="box wide"><b>1. 生管助理：做好最後的 PCL</b><i lang="vi">Trợ lý quản lý sản xuất: làm xong PCL cuối cùng</i><p>正式出貨細項：品項、箱號、數量、重量，沒有單價<i lang="vi">Chi tiết xuất hàng chính thức: mặt hàng, số thùng, số lượng, trọng lượng, không có đơn giá</i></p><p>重量用重量表；空運、新產品要重新確認<i lang="vi">Trọng lượng theo bảng; hàng đi máy bay hoặc sản phẩm mới phải xác nhận lại</i></p></div>
+<div class="arr wide"><span>PCL（Excel），傳給報關<i lang="vi">PCL (Excel), gửi bộ phận khai báo</i></span></div>
+<div class="box wide"><b>2. 報關：放進網頁</b><i lang="vi">Bộ phận khai báo: đưa vào trang web</i><p>放入 PCL 和 PI，PI 有的單價自動帶入<i lang="vi">Thả PCL và PI vào, đơn giá có trong PI được điền sẵn</i></p><p>補加的貨 PI 沒有，會排在最前面、標成「PI 沒有」<i lang="vi">Hàng bổ sung không có trong PI sẽ nằm trên cùng, ghi “Không có trong PI”</i></p></div>
+<div class="arr wide"><span>交接檔（有密碼）用 LINE／Zalo／Email 傳，密碼另外用電話講<i lang="vi">File bàn giao (có mật khẩu) gửi qua LINE / Zalo / Email, mật khẩu báo riêng qua điện thoại</i></span></div>
+<div class="box wide" style="border-color:var(--red)"><b>3. 業務：補單價、確認</b><i lang="vi">Kinh doanh: điền giá còn thiếu, xác nhận</i><p>在網頁打開交接檔，核對品項和數量<i lang="vi">Mở file bàn giao trên trang web, kiểm tra mặt hàng và số lượng</i></p><p>補上缺的單價，按「業務確認」<i lang="vi">Điền đơn giá còn thiếu, bấm “Kinh doanh xác nhận”</i></p></div>
+<div class="arr wide"><span>交接檔（有密碼）傳回報關<i lang="vi">Gửi lại file bàn giao (có mật khẩu)</i></span></div>
+<div class="box wide dark"><b>4. 報關：下載報關檔</b><i lang="vi">Bộ phận khai báo: tải bộ khai báo</i><p>看到業務已確認才能下載<i lang="vi">Chỉ tải được khi kinh doanh đã xác nhận</i></p><div class="three"><div>銷售合約<i lang="vi">Hợp đồng mua bán</i></div><div>商業發票<i lang="vi">Hóa đơn thương mại</i></div><div>裝箱單<i lang="vi">Phiếu đóng gói</i></div></div></div>
+<div class="arr wide"><span>塞滿櫃子的客戶，要等上完櫃、確認短出<i lang="vi">Khách xếp đầy container: chờ xếp xong, xác nhận hàng xuất thiếu</i></span></div>
+<div class="box wide"><b>5. 印出、簽名、蓋章</b><i lang="vi">In ra, ký tên, đóng dấu</i></div>
 </div>
+
+<section><h2>資料安全</h2><i lang="vi">An toàn dữ liệu</i>
+<div class="box"><p style="margin-top:0">訂單只在自己的電腦上處理，網頁不會上傳<i lang="vi">Đơn hàng chỉ xử lý trên máy của mình, trang web không tải lên</i></p><p>單價不要打在 LINE、Zalo 訊息裡，用交接檔傳<i lang="vi">Không gõ đơn giá vào tin nhắn LINE, Zalo; hãy gửi bằng file bàn giao</i></p><p>密碼不要和檔案傳在同一個對話<i lang="vi">Không gửi mật khẩu chung cuộc trò chuyện với file</i></p><p>共用電腦：做完按「清空做下一單」，再關掉網頁<i lang="vi">Máy dùng chung: làm xong bấm “Làm đơn mới” rồi đóng trang</i></p></div></section>
 
 <style>
 .swap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -57,7 +53,7 @@ section{border-top:4px solid var(--ink);margin-top:44px;padding-top:16px}
 .note{background:var(--soft);padding:14px 16px;margin-top:12px;border-radius:6px}
 </style>
 <section><h2>塞滿櫃子的客戶：上完櫃再改文件</h2><i lang="vi">Khách yêu cầu xếp đầy container: xếp xong mới sửa chứng từ</i>
-<div class="box" style="border-color:var(--red)"><p style="margin-top:0">1. 業務先指定哪個品項最後上櫃<i lang="vi">Kinh doanh chỉ định trước mặt hàng xếp lên container sau cùng</i></p><p>2. 上完櫃，確認哪個品項短出、短出多少：等業務通知，或直接問生管<i lang="vi">Xếp xong, xác nhận mặt hàng nào xuất thiếu và thiếu bao nhiêu: chờ kinh doanh báo hoặc hỏi thẳng quản lý sản xuất</i></p><p>3. 改文件：報關自己改，或等業務提供修改後的文件<i lang="vi">Sửa chứng từ: bộ phận khai báo tự sửa, hoặc chờ kinh doanh gửi bản đã sửa</i></p><p>4. 報關對照：報關檔和業務的文件要一致<i lang="vi">Đối chiếu: bộ khai báo phải khớp với chứng từ của kinh doanh</i></p></div></section>
+<div class="box" style="border-color:var(--red)"><p style="margin-top:0">1. 業務先指定哪個品項最後上櫃<i lang="vi">Kinh doanh chỉ định trước mặt hàng xếp lên container sau cùng</i></p><p>2. 上完櫃，確認哪個品項短出、短出多少：等業務通知，或直接問生管<i lang="vi">Xếp xong, xác nhận mặt hàng nào xuất thiếu và thiếu bao nhiêu: chờ kinh doanh báo hoặc hỏi thẳng quản lý sản xuất</i></p><p>3. 改文件：報關在網頁按「短出」填箱數，或等業務提供修改後的文件<i lang="vi">Sửa chứng từ: bộ phận khai báo bấm “Thiếu” và điền số thùng, hoặc chờ kinh doanh gửi bản đã sửa</i></p><p>4. 數量變了，請業務重新確認一次<i lang="vi">Số lượng đã đổi, nhờ kinh doanh xác nhận lại</i></p><p>5. 報關對照：放入業務最後的 PCL 或交接檔，網頁會列出不一致的地方<i lang="vi">Đối chiếu: thả PCL hoặc file bàn giao cuối cùng của kinh doanh, trang web sẽ liệt kê chỗ không khớp</i></p></div></section>
 
 <section><h2>調貨的例子（業務處理，和報關無關）</h2><i lang="vi">Ví dụ khi đổi hàng (kinh doanh xử lý, không liên quan đến khai báo)</i>
 <p>業務給報關的文件，已經整理好換貨的品項。<i lang="vi">Chứng từ kinh doanh gửi cho bộ phận khai báo đã cập nhật xong phần đổi hàng.</i></p>
