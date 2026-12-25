@@ -117,7 +117,7 @@ import {snapshot,diffSnap} from './src/snapshot.js';
 import {applyPrices,priceRows,priceText,readPrices} from './src/prices.js';
 import {canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
-const VERSION='1.5';
+const VERSION='1.6';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/,/g,''));return isFinite(n)?n:null};
@@ -499,10 +499,16 @@ function ask({title,note='',fields,extra='',ok,check=()=>''}){return new Promise
  let result=null;const f=d.querySelector('form');
  f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries([...f.elements].filter(x=>x.id.startsWith('ask-')).map(x=>[x.id.slice(4),x.type==='checkbox'?x.checked:x.value])),b=f.querySelector('[type=submit]');b.disabled=true;const bad=await check(v);b.disabled=false;if(bad){$('aske').textContent=bad;return}result=v;d.close()};
  $('askno').onclick=()=>d.close();d.onclose=()=>{d.innerHTML='';done(result)};d.showModal();const i=f.querySelector('input');i?.focus();i?.select()})}
-// 讀交接檔：有密碼就先問；取消回傳 undefined，不是交接檔回傳 null
+/* 記住密碼：只存在這台電腦的瀏覽器，不進交接檔、不進設定檔。取消勾選就馬上刪掉 */
+const PW='pcl.pw',savedPw=()=>{const p=get(PW);return typeof p==='string'?p:''},forgetPw=()=>{try{localStorage.removeItem(PW)}catch{}};
+const keepBox=on=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="ask-keep" style="width:20px;height:20px;min-height:0;margin:0;flex:none"${on?' checked data-saved':''}>${L('記住這台電腦的密碼（多人共用的電腦不要勾）','Nhớ mật khẩu trên máy này (không chọn nếu nhiều người dùng chung máy)')}</label>`;
+document.addEventListener('change',e=>{if(e.target.id==='ask-keep'&&'saved'in e.target.dataset&&!e.target.checked)forgetPw()});
+// 讀交接檔：先試記住的密碼，不對才問；有密碼就先問；取消回傳 undefined，不是交接檔回傳 null
 async function readOrder(file){
  const t=await file.text();if(!isLocked(t))return openOrder(t);let r=null;
- const v=await ask({title:L('打開交接檔','Mở file bàn giao'),note:file.name,fields:[['pw',L('密碼（問傳檔案給你的同事）','Mật khẩu (hỏi người gửi file)'),'']],ok:L('打開','Mở'),check:async v=>{const x=await unlock(t,v.pw);if(x==null)return L('密碼不對，或檔案損壞。','Sai mật khẩu hoặc file bị hỏng.');r=openOrder(x);return''}});
+ const old=savedPw();if(old){const x=await unlock(t,old);if(x!=null)return openOrder(x)}
+ const v=await ask({title:L('打開交接檔','Mở file bàn giao'),note:file.name+(old?' '+L('記住的密碼打不開這個檔案，請輸入它的密碼。','Mật khẩu đã nhớ không mở được file này, hãy nhập mật khẩu của file.'):''),fields:[['pw',L('密碼（問傳檔案給你的同事）','Mật khẩu (hỏi người gửi file)'),'']],extra:keepBox(false),ok:L('打開','Mở'),check:async v=>{const x=await unlock(t,v.pw);if(x==null)return L('密碼不對，或檔案損壞。','Sai mật khẩu hoặc file bị hỏng.');r=openOrder(x);return''}});
+ if(v?.keep)put(PW,v.pw.trim());
  return v?r:undefined}
 async function shortDialog(k){
  const w=S.rows[k],full=w.full?.ctn??w.ctn;
@@ -533,7 +539,8 @@ function resume(r){
  return[`交接檔，${at} 存的，單價已填 ${g.filter(x=>x.price).length} / ${g.length} 項。還缺什麼請看第 4 區`,`File bàn giao, lưu lúc ${at}, đã điền ${g.filter(x=>x.price).length} / ${g.length} đơn giá. Xem mục 4 để biết còn thiếu gì`]}
 async function handOff(){
  if(draftText!=null){ptMsg=L('文字框的單價還沒讀入，請先按「讀入單價」再存交接檔。','Giá trong ô văn bản chưa được đọc, hãy bấm "Đọc giá từ văn bản" trước.');drawPrice();$('ptd').open=true;$('pmsg').scrollIntoView({block:'center'});return}
- const v=await ask({title:L('存交接檔','Lưu file bàn giao'),note:L('先記下密碼，用電話或當面告訴下一位，不要和檔案傳在一起。忘記就打不開了。','Hãy ghi lại mật khẩu và báo cho người tiếp theo qua điện thoại hoặc trực tiếp, không gửi chung với file. Quên thì không mở được.'),fields:[['pw',L('密碼（可以自己改，至少 8 個字）','Mật khẩu (có thể đổi, ít nhất 8 ký tự)'),newPassword()]],ok:L('存檔','Lưu'),check:v=>v.pw.replace(/[\s-]/g,'').length<8?L('密碼至少 8 個字。','Mật khẩu ít nhất 8 ký tự.'):''});if(!v)return;
+ const v=await ask({title:L('存交接檔','Lưu file bàn giao'),note:L('先記下密碼，用電話或當面告訴下一位，不要和檔案傳在一起。忘記就打不開了。','Hãy ghi lại mật khẩu và báo cho người tiếp theo qua điện thoại hoặc trực tiếp, không gửi chung với file. Quên thì không mở được.'),fields:[['pw',L('密碼（可以自己改，至少 8 個字）','Mật khẩu (có thể đổi, ít nhất 8 ký tự)'),savedPw()||newPassword()]],extra:keepBox(!!savedPw()),ok:L('存檔','Lưu'),check:v=>v.pw.replace(/[\s-]/g,'').length<8?L('密碼至少 8 個字。','Mật khẩu ít nhất 8 ký tự.'):''});if(!v)return;
+ if(v.keep)put(PW,v.pw.trim());
  const d=new Date(),z=x=>String(x).padStart(2,'0');
  save(`${short()} 交接 ${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`,new Blob([await lock(JSON.stringify(packOrder(S,prof(),VERSION,d)),v.pw)],{type:'application/json'}))}
 
