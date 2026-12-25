@@ -52,7 +52,11 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 </style>
 <section><h2 data-vi="2. Kiểm tra bảng đóng thùng">2. 核對裝箱表</h2>
 <p class="mut" data-vi="Số thùng tự nối tiếp. Sửa ô “Từ thùng” thì các dòng sau tự chạy theo.">箱號自動接續。改「起始箱號」，後面的箱號會跟著順延。</p>
-<div class="scroll"><table id="pack"></table></div><div id="tot"></div></section>
+<div class="scroll"><table id="pack"></table></div><div id="tot"></div>
+<style>#addno[hidden]{display:none}#add{border:1px solid var(--line);border-radius:6px;padding:12px 14px}#add summary b{font-size:17px}#add select{width:100%;min-height:44px;font:inherit;margin-top:3px;color:var(--ink);background:var(--bg);border:1px solid var(--mut);border-radius:4px;padding:6px 8px}#addmsg{color:var(--red)}</style>
+<details id="add"><summary data-vi="Thêm hàng gia công, dây gia công">新增加工品、加工帶</summary>
+<p class="mut" data-vi="Dùng khi PI không đọc được hoặc thiếu hàng. Mục này sẽ in trên PCL và bộ khai báo, và được so sánh với phiếu tra cứu theo mã hàng.">PI 讀不到或沒寫的品項在這裡加。會印在 PCL 和報關檔，也會用料號和查詢單比對。</p>
+<div class="grid" id="addf"></div><div class="row" style="margin-top:12px"><button class="main" id="addok"></button><button id="addno" data-vi="Hủy sửa">取消修改</button><span id="addmsg" role="alert"></span></div></details></section>
 
 <section><h2 data-vi="3. Thông tin lô hàng">3. 這一批的資料</h2>
 <div class="grid" id="ship"></div>
@@ -76,7 +80,8 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 import {readBook as readAny} from './src/readbook.js';
 import {readPI} from './src/pi.js';
 import {readQuerySheet,readQueryText,qtyOf} from './src/query.js';
-import {canGenerate,differences,forBuild} from './src/app-compare.js';
+import {typed} from './src/cell.js';
+import {canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
 const VERSION='1.2';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -92,7 +97,7 @@ const BLANK={pclCust:'',pclTo:'',pclMemo:'',maker:'',mr:25,rep:'',pos:'',pay:'',
 const get=(k)=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let profs={...structuredClone(DEFAULTS),...(get('pcl.profiles')||{})};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const fresh=()=>({cust:'',pi:null,query:null,ack:[],rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:''}});
+const fresh=()=>({cust:'',pi:null,query:null,ack:[],pclOdd:[],rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:''}});
 let S=fresh(),hist=[];
 const prof=()=>profs[S.cust]||BLANK;
 const saveProf=()=>put('pcl.profiles',profs);
@@ -133,7 +138,7 @@ function takePI(sheets){ // 讀檔在 src/pi.js；這裡只轉成裝箱表要的
 // 舊的讀法從 1 起算、不含隱藏工作表；.xls 用新的讀檔再轉成同樣形狀
 const from1=sh=>sh.filter(s=>!s.hidden).map(s=>({name:s.name,rows:[,...s.rows.map(r=>r&&[,...r])]}));
 function parsePCL(rows){
- const o={rows:[],po:'',no:'',pdate:'',rev:''};let on=false,cur={brand:'',mat:'NY',sec:'H'},from='',gap='',last=null;
+ const o={rows:[],odd:[],po:'',no:'',pdate:'',rev:''};let on=false,cur={brand:'',mat:'NY',sec:'H'},from='',gap='',last=null;
  for(let r=1;r<rows.length;r++){const R=rows[r];if(!R)continue;const a=txt(R[1]),d=txt(R[4]);
   if(!on){if(/^客戶名稱/.test(a)){o.po=/P-(\S+)/.exec(a)?.[1]||'';o.rev=txt(R[7])}
    if(/^查詢單號/.test(a))o.no=d;if(/^預計出貨/.test(a))o.pdate=d;if(/^C\/NO/i.test(a)&&/^DESC/i.test(d))on=true;continue}
@@ -145,6 +150,7 @@ function parsePCL(rows){
   if(m&&num(R[9])>0){const e=txt(R[5]).split(/\s+/),it={w:m[1],f:m[2].toUpperCase()==='HOOK'?'H':'L',code:e[0]||'',color:e.slice(1).join(' '),m:num(R[9]),unit:'M',price:null,head:'',ord:null};
    if(num(R[1])!=null&&num(R[3])!=null){last={...cur,from,items:[it],ctn:num(R[11]),raw:num(R[1]),nw:num(R[12]),gw:num(R[14]),gap,off:false};gap='';o.rows.push(last)}
    else if(last)last.items.push(it);continue}
+  if(d&&num(R[1])!=null&&num(R[11])>0){o.odd.push(d);continue}
   if(a&&num(a)==null)gap=a;
  }
  let n=1;for(const w of o.rows){w.start=(w.from||w.raw!==n)?w.raw:null;if(!w.from)n=w.raw+w.ctn;delete w.raw}
@@ -175,19 +181,20 @@ function build(pi){ // PI → 裝箱列
  return [...rows.filter(w=>!w.from),...rows.filter(w=>w.from)];
 }
 function match(){ // PCL 列對回 PI 單價
- if(!S.pi)return;const used=new Set(),all=S.rows.flatMap(w=>w.items.map(i=>[w,i]));
+ if(!S.pi)return;const used=new Set(),all=S.rows.filter(w=>!w.manual).flatMap(w=>w.items.map(i=>[w,i]));
  for(const[,i]of all){i.price=null;i.ord=null;i.head=''}
  const same=[(p,w,i)=>p.brand.toUpperCase()===w.brand.toUpperCase()&&(p.sec===w.sec)&&p.from===w.from,(p,w,i)=>p.brand.toUpperCase()===w.brand.toUpperCase()&&p.from===w.from,(p,w,i)=>p.brand.toUpperCase()===w.brand.toUpperCase()];
  for(const t of same)for(const[w,i]of all){if(i.ord!=null)continue;const p=S.pi.items.find(p=>!used.has(p.ord)&&+p.w===+i.w&&p.f===i.f&&p.code.toUpperCase()===i.code.toUpperCase()&&t(p,w,i));if(p){used.add(p.ord);i.ord=p.ord;i.price=p.price;i.head=p.head;i.color=p.color||i.color;i.unit=p.unit}}
 }
 function numbered(){let n=1;return S.rows.map(w=>{const s=w.start??(w.from?null:n),e=s!=null&&w.ctn?s+w.ctn-1:null,skip=!w.from&&s>n?[n,s-1]:null;if(!w.from&&e!=null)n=e+1;return{...w,s,e,skip}})}
 const live=()=>numbered().filter(w=>!w.off);
-function totals(ws=live()){const t={m:0,ctn:0,nw:0,gw:0,amt:0};for(const w of ws){t.ctn+=w.ctn||0;t.nw+=(w.ctn||0)*(w.nw||0);t.gw+=(w.ctn||0)*(w.gw||0);for(const i of w.items){t.m+=i.m||0;t.amt+=(i.m||0)*(i.price||0)}}for(const k in t)t[k]=r6(t[k]);return t}
+function totals(ws=live()){const t={m:0,ctn:0,nw:0,gw:0,amt:0},q={};for(const w of ws){t.ctn+=w.ctn||0;t.nw+=(w.ctn||0)*(w.nw||0);t.gw+=(w.ctn||0)*(w.gw||0);for(const i of w.items){if(i.unit==='M')t.m+=i.m||0;q[i.unit]=(q[i.unit]||0)+(i.m||0);t.amt+=(i.m||0)*(i.price||0)}}for(const k in t)t[k]=r6(t[k]);t.units=['M','Y','PC'].filter(u=>q[u]).map(u=>[u,r6(q[u])]);if(!t.units.length)t.units=[['M',0]];return t}
 function ranges(ws=live()){const o=[];for(const w of ws){if(w.e==null)continue;const l=o.at(-1);if(l&&l[1]+1===w.s)l[1]=w.e;else o.push([w.s,w.e])}return o.map(r=>r[0]===r[1]?r[0]:r.join('-')).join(', ')}
 const headOf=(w,i)=>i.head||`100% ${w.mat==='NY'?'NYLON':w.mat} HOOK & LOOP FASTENING TAPE "${w.brand}"`;
-const lines=()=>live().flatMap((w,a)=>w.items.map(i=>({...i,sec:w.sec,brand:w.brand,mat:w.mat,h:headOf(w,i),o:i.ord??1e4+a}))).sort((a,b)=>a.o-b.o);
+const lines=()=>live().flatMap((w,a)=>w.items.map(i=>({...i,manual:w.manual,sec:w.sec,brand:w.brand,mat:w.mat,h:headOf(w,i),o:i.ord??1e4+a}))).sort((a,b)=>a.o-b.o);
+const itemName=(i,up)=>i.desc||`${i.w}${up?'MM':'mm'} ${FACE[i.f]}`;
 const SEC={HL:'HOOK&LOOP',H:'HOOK ONLY',L:'LOOP ONLY'},FACE={H:'HOOK',L:'LOOP'};
-const lm=i=>`LM${+i.w}${i.f==='H'?'A':'B'}${i.mat==='NY'?'':' '+i.mat}`;
+const lm=i=>i.desc?i.cus||'':`LM${+i.w}${i.f==='H'?'A':'B'}${i.mat==='NY'?'':' '+i.mat}`;
 function words(n){const a='ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN'.split(' '),b=',,TWENTY,THIRTY,FORTY,FIFTY,SIXTY,SEVENTY,EIGHTY,NINETY'.split(',');
  if(n<20)return a[n];if(n<100)return b[n/10|0]+(n%10?'-'+a[n%10]:'');if(n<1e3)return a[n/100|0]+' HUNDRED'+(n%100?' '+words(n%100):'');
  for(const[v,t]of[[1e6,'MILLION'],[1e3,'THOUSAND']])if(n>=v)return words(Math.floor(n/v))+' '+t+(n%v?' '+words(n%v):'')}
@@ -195,49 +202,53 @@ function money(x){const c=Math.round(r6(x)*100),k=c%100;return`U.S. DOLLARS ${wo
 const MON='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
 const dA=s=>{const[y,m,d]=s.split('-');return`${MON[m-1]} ${d}, ${y}`},dB=s=>{const[y,m,d]=s.split('-');return`${d} ${MON[m-1]}, ${y}`};
 const addM=(s,k)=>{let[y,m,d]=s.split('-').map(Number);const t=new Date(Date.UTC(y,m-1+k,1)),mx=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(d,mx));return t.toISOString().slice(0,10)};
-const nameOf=(w,up)=>`${w.items[0].w}${up?'MM':'mm'} ${w.items.length>1?'HOOK & LOOP':FACE[w.items[0].f]}`;
+const nameOf=(w,up)=>w.manual?w.items[0].desc:`${w.items[0].w}${up?'MM':'mm'} ${w.items.length>1?'HOOK & LOOP':FACE[w.items[0].f]}`;
 const col=i=>(i.code+' '+i.color).trim();
 
 const BLOCK=['這個客戶可以比對，還不能產生文件','Khách này so sánh được, chưa tạo được chứng từ'];
 const blocked=()=>!!S.pi&&!canGenerate(S.pi.raw).ok;
-const diffs=()=>S.pi&&S.query?differences(S.pi.raw,S.query):null;
+const diffs=()=>S.pi&&S.query?differences(withManual(S.pi.raw,S.rows),S.query):null;
+const odds=()=>[unresolved(S.pi?.odd||[],S.rows),unresolved(S.pclOdd,S.rows)];
+const qText=u=>u.map(([k,v])=>`${fmt(v,v%1?1:0)} ${k}`).join(' + ');
 const open=d=>d?d.keys.filter(k=>!S.ack.includes(k)).length:0;
 const UNIT={M:['米','mét'],Y:['碼','yard'],PC:['個','cái']},unit=u=>L(...UNIT[u]);
 const piText=()=>{const t=S.pi.totals;return`${fmt(S.pi.raw.length)} ${L('項','mục')}, ${fmt(t.ctn,t.ctn%1?1:0)} ${L('箱','thùng')}, ${Object.entries(t.qty).map(([u,q])=>fmt(q)+' '+unit(u)).join(' + ')}`};
 function drawDiff(d){
  if(!d)return`<p class="mut">${S.query?L('已有查詢單，再放入 PI 就會比對。','Đã có phiếu tra cứu, thả PI vào để so sánh.'):L('還沒和查詢單比對','Chưa so với phiếu tra cứu')}</p>`;
  const n=x=>fmt(x,x%1?1:0),ctn=x=>`${x==null?'-':n(x)} ${L('箱','thùng')}`;
- const P=i=>`${i.desc} ${i.colorCode}, ${n(i.qty)} ${unit(i.unit)}, ${ctn(i.ctn)}${i.from?`, FROM ${i.from}`:''}`,Q=r=>`${r.partNo} ${r.colorCode}, ${n(r.rollLen)} × ${n(r.rolls)}, ${ctn(r.ctn)}`;
+ const P=i=>`${(i.desc+' '+i.colorCode).trim()}, ${n(i.qty)} ${unit(i.unit)}, ${ctn(i.ctn)}${i.from?`, FROM ${i.from}`:''}`,Q=r=>`${(r.partNo+' '+r.colorCode).trim()}, ${n(r.rollLen)} × ${n(r.rolls)}, ${ctn(r.ctn)}`;
  const T={size:['尺寸不符','Khác kích thước'],pi:['PI 有、查詢單沒有','Có trong PI, không có trong phiếu'],query:['查詢單有、PI 沒有','Có trong phiếu, không có trong PI']};
- let k=0;return`<p>${L(`相符 ${d.matched} 項，差異 ${d.keys.length} 項`,`Khớp ${d.matched} mục, khác ${d.keys.length} mục`)}</p>`+d.groups.filter(g=>g.list.length).map(g=>`<h3>${L(...T[g.id])}</h3><ul>${g.list.map(x=>`<li><label><input type="checkbox" id="ack-${k++}" data-ack="${esc(x.key)}"${S.ack.includes(x.key)?' checked':''}><span>${x.item?esc('PI: '+P(x.item)):''}${x.item&&x.row?'<br>':''}${x.row?esc(L('查詢單: ','Phiếu: ')+Q(x.row)):''}</span><em>${L('已確認','Đã xác nhận')}</em></label></li>`).join('')}</ul>`).join('');
+ let k=0;return`<p>${L(`相符 ${d.matched} 項，差異 ${d.keys.length} 項`,`Khớp ${d.matched} mục, khác ${d.keys.length} mục`)}</p>`+d.groups.filter(g=>g.list.length).map(g=>`<h3>${L(...T[g.id])}</h3><ul>${g.list.map(x=>`<li><label><input type="checkbox" id="ack-${k++}" data-ack="${esc(x.key)}"${S.ack.includes(x.key)?' checked':''}><span>${x.item?esc((x.item.manual?L('手動新增: ','Thêm tay: '):'PI: ')+P(x.item)):''}${x.item&&x.row?'<br>':''}${x.row?esc(L('查詢單: ','Phiếu: ')+Q(x.row)):''}</span><em>${L('已確認','Đã xác nhận')}</em></label></li>`).join('')}</ul>`).join('');
 }
 
 function checks(){
  const c=[],E=(z,v)=>c.push(['e',L(z,v)]),W=(z,v)=>c.push(['w',L(z,v)]),O=(z,v)=>c.push(['o',L(z,v)]);
- if(blocked()){E(...BLOCK);if(S.pi.odd.length)E('PI 有看不懂的品項：'+S.pi.odd.join('；'),'PI có dòng không đọc được: '+S.pi.odd.join('; '));return c}
+ if(blocked()){E(...BLOCK);const[o]=odds();if(o.length)E('PI 有看不懂的品項：'+o.join('；'),'PI có dòng không đọc được: '+o.join('; '));return c}
  if(!S.rows.length)return[['w',L('還沒有資料，先放入 PI。','Chưa có dữ liệu, hãy thả PI vào.')]];
  const ns=numbered(),ws=ns.filter(w=>!w.off),t=totals(ws),p=S.pi,sp=prof().spec;
  const nm=w=>nameOf(w,1)+' '+w.items[0].code;
  if(!p)E('沒有 PI，報關檔缺單價。請把 PI 也放進來。','Chưa có PI nên thiếu đơn giá. Hãy thả PI vào.');
  else{
-  if(p.odd.length)E('PI 有看不懂的品項，沒有帶入：'+p.odd.join('；'),'PI có dòng không đọc được: '+p.odd.join('; '));
+  const[o]=odds();if(o.length)E('PI 有看不懂的品項，請用第 2 區「新增加工品、加工帶」補上，品名照 PI 寫：'+o.join('；'),'PI có dòng không đọc được, hãy thêm ở mục 2 với đúng tên trên PI: '+o.join('; '));
   if(S.src==='pcl'&&S.pclPo&&p.po&&S.pclPo!==p.po)E(`PCL 是 ${S.pclPo}，PI 是 ${p.po}，不是同一張單。`,`PCL là ${S.pclPo} nhưng PI là ${p.po}, không cùng đơn.`);
   const have=new Set(ws.flatMap(w=>w.items.map(i=>i.ord))),miss=p.items.filter(i=>!have.has(i.ord));
   if(miss.length)W(`PI 有 ${miss.length} 項這次不出：`+miss.map(i=>`${i.brand} ${i.w}mm ${FACE[i.f]} ${i.code}`).join('、'),`${miss.length} mục trong PI không xuất lần này: `+miss.map(i=>`${i.brand} ${i.w}mm ${FACE[i.f]} ${i.code}`).join(', '));
-  const pm=p.items.reduce((a,i)=>a+i.m,0),pa=p.items.reduce((a,i)=>a+i.m*(i.price||0),0),pc=p.items.every(i=>i.ctn!=null)?p.items.reduce((a,i)=>a+i.ctn,0):null;
-  const ok=Math.abs(pm-t.m)<.01&&Math.abs(pa-t.amt)<.005&&(pc==null||Math.abs(pc-t.ctn)<.01);
-  if(ok)O(`與 PI 相符：${fmt(t.m)} M、${fmt(t.ctn)} 箱、USD ${fmt(t.amt,2)}`,`Khớp PI: ${fmt(t.m)} M, ${fmt(t.ctn)} thùng, USD ${fmt(t.amt,2)}`);
-  else W(`與 PI 不同：米數 ${fmt(pm)} → ${fmt(t.m)}，箱數 ${pc==null?'-':fmt(pc)} → ${fmt(t.ctn)}，金額 ${fmt(pa,2)} → ${fmt(t.amt,2)}`,`Khác PI: mét ${fmt(pm)} → ${fmt(t.m)}, thùng ${pc==null?'-':fmt(pc)} → ${fmt(t.ctn)}, tiền ${fmt(pa,2)} → ${fmt(t.amt,2)}`);
-  if(p.amt!=null&&Math.abs(p.amt-pa)>.01)E(`PI 自己的合計（${fmt(p.amt,2)}）和逐項加總（${fmt(pa,2)}）不同。`,`Tổng trên PI (${fmt(p.amt,2)}) khác tổng từng dòng (${fmt(pa,2)}).`);
+  const pq=['M','Y','PC'].filter(u=>p.totals.qty[u]).map(u=>[u,p.totals.qty[u]]),pa=p.totals.amount,pc=p.raw.every(i=>i.ctn!=null)?p.totals.ctn:null;
+  const ok=qText(pq)===qText(t.units)&&Math.abs(pa-t.amt)<.005&&(pc==null||Math.abs(pc-t.ctn)<.01);
+  if(ok)O(`與 PI 相符：${qText(t.units)}、${fmt(t.ctn)} 箱、USD ${fmt(t.amt,2)}`,`Khớp PI: ${qText(t.units)}, ${fmt(t.ctn)} thùng, USD ${fmt(t.amt,2)}`);
+  else W(`與 PI 不同：數量 ${qText(pq)} → ${qText(t.units)}，箱數 ${pc==null?'-':fmt(pc)} → ${fmt(t.ctn)}，金額 ${fmt(pa,2)} → ${fmt(t.amt,2)}`,`Khác PI: số lượng ${qText(pq)} → ${qText(t.units)}, thùng ${pc==null?'-':fmt(pc)} → ${fmt(t.ctn)}, tiền ${fmt(pa,2)} → ${fmt(t.amt,2)}`);
+  if(p.amt!=null&&Math.abs(p.amt-pa)>.01&&Math.abs(p.amt-t.amt)>.01)E(`PI 自己的合計（${fmt(p.amt,2)}）和逐項加總（${fmt(pa,2)}）不同。`,`Tổng trên PI (${fmt(p.amt,2)}) khác tổng từng dòng (${fmt(pa,2)}).`);
   if(p.pay&&prof().pay&&p.pay.toUpperCase()!==prof().pay.toUpperCase())W(`付款條件不同：PI 寫「${p.pay}」，合約會寫「${prof().pay}」。`,`Điều kiện thanh toán khác nhau: PI "${p.pay}", hợp đồng "${prof().pay}".`);
  }
+ const po=odds()[1];if(po.length)E('PCL 有看不懂的品項，請用第 2 區「新增加工品、加工帶」補上，品名照 PCL 寫：'+po.join('；'),'PCL có dòng không đọc được, hãy thêm ở mục 2 với đúng tên trên PCL: '+po.join('; '));
+ const nl=ws.filter(w=>w.manual&&!w.items[0].cus);if(nl.length)W('加工品沒有填報關料號，發票上會空白：'+nl.map(nm).join('、'),'Hàng gia công chưa có mã khai báo, hóa đơn sẽ để trống: '+nl.map(nm).join(', '));
  const np=ws.flatMap(w=>w.items.filter(i=>!i.price).map(()=>nm(w)));if(p&&np.length)E('沒有單價：'+np.join('、'),'Thiếu đơn giá: '+np.join(', '));
- const nu=ws.flatMap(w=>w.items.filter(i=>i.unit!=='M').map(()=>nm(w)));if(nu.length)E('單位不是 M，本工具只處理米：'+nu.join('、'),'Đơn vị không phải M: '+nu.join(', '));
+ const nu=ws.filter(w=>!w.manual).flatMap(w=>w.items.filter(i=>i.unit!=='M').map(()=>nm(w)));if(nu.length)E('單位不是 M，本工具只處理米：'+nu.join('、'),'Đơn vị không phải M: '+nu.join(', '));
  const nk=ws.filter(w=>!w.nw||!w.gw);if(nk.length)E('缺淨重或毛重：'+nk.map(nm).join('、'),'Thiếu N.W. hoặc G.W.: '+nk.map(nm).join(', '));
  const gl=ws.filter(w=>w.nw&&w.gw&&w.gw<=w.nw);if(gl.length)E('毛重沒有大於淨重：'+gl.map(nm).join('、'),'G.W. không lớn hơn N.W.: '+gl.map(nm).join(', '));
  const nc=ws.filter(w=>!w.ctn||w.ctn%1);if(nc.length)E('箱數不是整數：'+nc.map(nm).join('、'),'Số thùng không phải số nguyên: '+nc.map(nm).join(', '));
  const ns2=ws.filter(w=>w.s==null);if(ns2.length)E('其他訂單轉來的貨，請填起始箱號：'+ns2.map(w=>`${nm(w)} (FROM ${w.from})`).join('、'),'Hàng chuyển từ đơn khác, hãy nhập số thùng bắt đầu: '+ns2.map(nm).join(', '));
- const df=ws.filter(w=>{const s=sp[key(w)];return s&&w.ctn&&(w.items.some(i=>Math.abs(i.m/w.ctn-s[0])>.01)||(w.nw&&w.nw!==s[1])||(w.gw&&w.gw!==s[2]))});
+ const df=ws.filter(w=>{if(w.manual)return false;const s=sp[key(w)];return s&&w.ctn&&(w.items.some(i=>Math.abs(i.m/w.ctn-s[0])>.01)||(w.nw&&w.nw!==s[1])||(w.gw&&w.gw!==s[2]))});
  if(df.length)W('每箱米數或重量和標準不同：'+df.map(w=>`${nm(w)}（${w.items.map(i=>fmt(i.m/w.ctn,1)).join('/')} M，標準 ${sp[key(w)][0]}）`).join('、'),'Khác tiêu chuẩn đóng thùng: '+df.map(nm).join(', '));
  const dup=[];ws.forEach((a,i)=>ws.slice(i+1).forEach(b=>{if(a.e!=null&&b.e!=null&&a.s<=b.e&&b.s<=a.e)dup.push([Math.max(a.s,b.s),Math.min(a.e,b.e),a.from!==b.from])}));
  if(dup.length){const same=dup.filter(d=>!d[2]),oth=dup.filter(d=>d[2]),f=x=>x.sort((a,b)=>a[0]-b[0]).reduce((o,d)=>{const l=o.at(-1);if(l&&l[1]+1>=d[0])l[1]=Math.max(l[1],d[1]);else o.push([d[0],d[1]]);return o},[]).map(d=>d.join('-')).join('、');
@@ -270,6 +281,9 @@ function page(ws,area,title,foot){
  if(p.br.length&&p.fill<.45)for(let x=base-.01;x>=base*.85&&x>=.45;x-=.01){const q=lay(x);if(q.br.length<p.br.length){sc=x;p=q;break}}
  Object.assign(ws.pageSetup,{paperSize:9,orientation:'portrait',fitToPage:false,scale:Math.round(sc*100),printArea:area,horizontalCentered:true,margins:{left:.3,right:.3,top:.4,bottom:.5,header:.2,footer:.2}});
  if(title)ws.pageSetup.printTitlesRow=title;ws.headerFooter.oddFooter='&C&P / &N';p.br.forEach(r=>ws.getRow(r).addPageBreak());ws.pages=p.br.length+1;delete ws.keep}
+const fit=(ws,...a)=>a.forEach(c=>{const x=ws.getCell(c);x.alignment={...x.alignment,shrinkToFit:true}});
+// 長品名換行並加高，不縮小
+const tall=(ws,a,width)=>{const x=ws.getCell(a),n=Math.ceil(String(x.value).length*(x.font.size/11)*1.12/width);if(n>1){x.alignment={...x.alignment,wrapText:true};const r=ws.getRow(x.row);r.height=Math.max(r.height||0,n*x.font.size*1.4+4)}};
 const widths=(ws,a)=>a.forEach((w,i)=>ws.getColumn(i+1).width=w);
 
 async function makePCL(){
@@ -280,21 +294,21 @@ async function makePCL(){
  top(3,'受訂單號 : ');top(4,'查詢單號 :');P('D4',h.pclno||h.pino,{b:true,s:12});top(5,'預計出貨日 :');P('D5',h.pdate,{b:true,s:12,c:'FFFF0000'});top(6,p.pclMemo);top(7,`"${p.pclCust}"   PACKING LIST`);
  'C/NO.,,,DESCRIPTION,PO NO.,M/R,Q\'TY,,Meter,PKG,CTN,N.W.,,G.W.'.split(',').forEach((t,i)=>P(String.fromCharCode(65+i)+8,t||null,{b:true,bx:'tb',h:i<4?'left':i===4||i===5?'center':'right'}));
  for(let i=1;i<9;i++)ws.getRow(i).height=i===2?27:18.75;let r=9,band='',from='';const brands=[],fills=['FFFFE699','FFBDD7EE','FFE2EFDA','FFF8CBAD'];const ws0=numbered();
- const first=r;
+ const first=r,by={},cells=u=>by[u]??=[];
  for(const w of ws0){
   if(w.from!==from){from=w.from;band='';if(from){P('A'+r,'FROM '+from,{b:true,s:15,c:'FFFF0000',bg:'FFFFFF00'});['B','C'].forEach(c=>P(c+r,null,{bg:'FFFFFF00'}));glue(ws,r);ws.getRow(r++).height=30}}
   if(w.skip||w.off){const t=w.off?(w.gap||`C/NO ${w.s}~${w.e}: ${nameOf(w,1)} ${col(w.items[0])} *${w.ctn} 箱 延後`):(w.gap||`C/NO ${w.skip.join('~')}: 空號`);P('A'+r,t,{b:true,s:14,c:'FFFF0000',bg:'FFD6DCE4',h:'left'});ws.mergeCells(`A${r}:N${r}`);glue(ws,r);ws.getRow(r++).height=30;if(w.off)continue}
   const b=w.brand+w.sec+w.mat;if(b!==band){band=b;if(!brands.includes(w.brand))brands.push(w.brand);
-   P('D'+r,`${w.mat} ${{HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec]}  - ${w.brand} 板`,{b:true,s:15,h:'center',bg:fills[brands.indexOf(w.brand)%4]});ws.mergeCells(`D${r}:N${r}`);glue(ws,r);ws.getRow(r++).height=30}
+   P('D'+r,w.manual?'加工品 HÀNG GIA CÔNG':`${w.mat} ${{HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec]}  - ${w.brand} 板`,{b:true,s:15,h:'center',bg:fills[brands.indexOf(w.brand)%4]});ws.mergeCells(`D${r}:N${r}`);glue(ws,r);ws.getRow(r++).height=30}
   w.items.forEach((i,k)=>{if(k<w.items.length-1)glue(ws,r);
    if(!k){P('A'+r,w.s,{b:true,n:'0',h:'left'});P('B'+r,'-',{b:true,h:'center'});P('C'+r,w.s==null?null:F(`A${r}+K${r}-1`,w.e),{b:true,n:'0',h:'center'});
     P('G'+r,F(`K${r}*L${r}`,r6(w.ctn*w.nw)),{b:true,n:'#,##0.00'});P('H'+r,'KG',{b:true});P('K'+r,w.ctn,{b:true,n:'0'});P('L'+r,w.nw,{b:true,n:'0.0##'});P('N'+r,w.gw,{b:true,n:'0.0##'})}
-   P('D'+r,`${i.w}MM ${FACE[i.f]}`,{b:true});P('E'+r,col(i),{b:true,h:'center'});P('F'+r,p.mr||null,{b:true,h:'center'});P('I'+r,i.m,{n:'#,##0'});P('J'+r,F(`I${r}/K${r-k}`,r6(i.m/w.ctn)),{n:'#,##0.##'.replace('.##','')});ws.getRow(r++).height=30});
+   P('D'+r,itemName(i,1),{b:true});P('E'+r,col(i),{b:true,h:'center'});P('F'+r,w.manual?null:p.mr||null,{b:true,h:'center'});P('I'+r,i.m,{n:i.unit==='M'?'#,##0':`#,##0" ${i.unit}"`});if(w.manual)fit(ws,'E'+r,'I'+r);cells(i.unit).push('I'+r);P('J'+r,F(`I${r}/K${r-k}`,r6(i.m/w.ctn)),{n:'#,##0.##'.replace('.##','')});ws.getRow(r).height=30;if(w.manual)tall(ws,'D'+r,17);r++});
  }
  const e=r-1,ft=r;ws.getRow(r).height=18.75;r++;const t=totals(),red={b:true,c:'FFFF0000'};
  for(let c=65;c<79;c++)ws.getCell(String.fromCharCode(c)+r).border={bottom:{style:'double'}};
  const Q=(a,v,o)=>{const x=P(a,v,o);x.border={bottom:{style:'double'}}};
- Q('A'+r,'TOTAL:',red);Q('D'+r,F('K'+r,t.ctn),{...red,s:15,h:'center',n:'#,##0'});Q('E'+r,'CTNS',red);Q('I'+r,F(`SUM(I${first}:I${e})`,t.m),{...red,n:'#,##0'});Q('J'+r,'M',red);Q('K'+r,F(`SUM(K${first}:K${e})`,t.ctn),{...red,n:'#,##0',bg:'FFFFC000'});Q('L'+r,F(`SUMPRODUCT(K${first}:K${e},L${first}:L${e})`,t.nw),{...red,n:'#,##0.00'});Q('N'+r,F(`SUMPRODUCT(K${first}:K${e},N${first}:N${e})`,t.gw),{...red,n:'#,##0.00'});ws.getRow(r).height=38;ws.getRow(r+1).height=18.75;
+ Q('A'+r,'TOTAL:',red);Q('D'+r,F('K'+r,t.ctn),{...red,s:15,h:'center',n:'#,##0'});Q('E'+r,'CTNS',red);const[[u0,q0],...more]=t.units;Q('I'+r,F(more.length?by[u0].join('+'):`SUM(I${first}:I${e})`,q0),{...red,n:'#,##0'});Q('J'+r,u0,red);Q('K'+r,F(`SUM(K${first}:K${e})`,t.ctn),{...red,n:'#,##0',bg:'FFFFC000'});Q('L'+r,F(`SUMPRODUCT(K${first}:K${e},L${first}:L${e})`,t.nw),{...red,n:'#,##0.00'});Q('N'+r,F(`SUMPRODUCT(K${first}:K${e},N${first}:N${e})`,t.gw),{...red,n:'#,##0.00'});ws.getRow(r).height=38;for(const[u,q]of more){r++;P('I'+r,F(by[u].join('+'),q),{...red,n:'#,##0'});P('J'+r,u,red);ws.getRow(r).height=24}ws.getRow(r+1).height=18.75;
  r+=2;P('A'+r,`SAY TOTAL:  (${t.ctn}) CARTONS  ONLY. `,{b:true,s:14});P('F'+r,'P.S',{b:true,s:14});
  const f0=r;p.remarks.split('\n').forEach((x,i)=>{if(!x)return;ws.mergeCells(`G${f0+i}:N${f0+i}`);P('G'+(f0+i),x,{b:true,s:i>10?12:14}).alignment={vertical:'middle',horizontal:'left',shrinkToFit:true}});
  P('A'+(f0+2),'SHIPPING MARK: ',{b:true,s:14,c:'FFFF0000'});
@@ -306,8 +320,8 @@ async function makePCL(){
 }
 
 async function makeDec(){
- const wb=new ExcelJS.Workbook(),p=prof(),h=S.ship,ls=lines(),t=totals(),TN='Times New Roman',A2='_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-',mk=ranges(),name=h.buyer;
- const blocks=[];let H='',C='';for(const l of ls){if(l.h!==H){H=l.h;C='';blocks.push({t:l.h})}if(l.sec!==C){C=l.sec;blocks.push({t:SEC[C]})}blocks.push({l})}
+ const wb=new ExcelJS.Workbook(),p=prof(),h=S.ship,ls=lines(),t=totals(),TN='Times New Roman',A2='_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-',mk=ranges(),name=h.buyer,[[u0,q0],...more]=t.units;
+ const blocks=[];let H='',C='';for(const l of ls){if(l.h!==H){H=l.h;C='';blocks.push({t:l.h})}if(l.sec!==C){C=l.sec;if(SEC[C])blocks.push({t:SEC[C]})}blocks.push({l})}
  /* 合約 */
  {const ws=wb.addWorksheet('CT '),P=pen(ws,TN,13);widths(ws,[6.5,25,9.5,16.5,13.5,5,14.9,15.5]);
  ws.getRow(1).height=30;P('A1','SALES CONTRACT',{b:true,s:22,h:'center'});ws.mergeCells('A1:H1');P('E2',`No.${h.pino}-EXP`,{s:14});P('E3','Date:  '+dA(h.cdate),{s:14});
@@ -318,9 +332,9 @@ async function makeDec(){
  const hd={b:true,s:12,h:'center'};[['A','No.','LRt'],['B','Commodity And Specifications','Lt'],['C',null,'t'],['D',null,'Rt'],['E','Quantity','Lt'],['F',null,'Rt'],['G','Unit price','LRt'],['H','Amount','LRt']].forEach(([c,v,b])=>P(c+19,v,{...hd,bx:b}));ws.mergeCells('B19:D19');ws.mergeCells('E19:F19');
  [['A','LRb'],['B','Lb'],['C','b'],['D','Rb'],['E','Lb'],['F','Rb'],['G','LRb','(USD)'],['H','LRb','(USD)']].forEach(([c,b,v])=>P(c+20,v,{...hd,bx:b}));
  let r=21;const row=(b={})=>{P('A'+r,null,{bx:'LR'});P('B'+r,null,{bx:'L',s:12});P('D'+r,null,{bx:'R'});P('E'+r,null,{bx:'L'});P('F'+r,null,{bx:'R'});P('G'+r,null,{bx:'LR'});P('H'+r,null,{bx:'LR'});ws.getRow(r).height=20.25};
- const sub=x=>{row();glue(ws,r);P('B'+r,x,{b:true,s:12,h:'left',bx:'L'});r++};sub('HOOK & LOOP FASTENING TAPE');sub('PO: '+h.po);const f=r;let n=0;
- for(const b of blocks){if(b.t){sub(b.t);continue}const l=b.l;row();P('A'+r,++n,{h:'center',bx:'LR'});P('B'+r,`${l.w}mm ${FACE[l.f]}`,{s:12,h:'left',bx:'L'});P('C'+r,l.code,{s:12});P('D'+r,l.color||null,{s:12,bx:'R'});P('E'+r,l.m,{s:12,n:'#,##0',h:'right',bx:'L'});P('F'+r,'M',{s:12,h:'center',bx:'R'});P('G'+r,l.price,{s:12,n:'0.000000"/M"',h:'right',bx:'LR'});P('H'+r,F(`G${r}*E${r}`,l.m*l.price),{s:12,n:A2,bx:'LR'});r++}
- const ft=r;row();r++;const T1=r,B={b:true};P('A'+r,null,{bx:'LRtb'});P('B'+r,null,{bx:'Ltb'});P('C'+r,'TOTAL',{...B,bx:'tb'});P('D'+r,null,{bx:'Rtb'});P('E'+r,F(`SUM(E${f}:E${r-1})`,t.m),{...B,n:'#,##0',h:'right',bx:'Ltb'});P('F'+r,'M',{...B,h:'center',bx:'Rtb'});P('G'+r,null,{bx:'LRtb'});P('H'+r,F(`SUM(H${f}:H${r-1})`,t.amt),{...B,n:A2,bx:'LRtb'});ws.getRow(r).height=22.7;
+ const sub=x=>{row();glue(ws,r);P('B'+r,x,{b:true,s:12,h:'left',bx:'L'});r++};sub('HOOK & LOOP FASTENING TAPE');sub('PO: '+h.po);const f=r,by={};let n=0;
+ for(const b of blocks){if(b.t){sub(b.t);continue}const l=b.l;row();P('A'+r,++n,{h:'center',bx:'LR'});P('B'+r,itemName(l),{s:12,h:'left',bx:'L'});P('C'+r,l.code,{s:12});P('D'+r,l.color||null,{s:12,bx:'R'});P('E'+r,l.m,{s:12,n:'#,##0',h:'right',bx:'L'});P('F'+r,l.unit,{s:12,h:'center',bx:'R'});P('G'+r,l.price,{s:12,n:`0.000000"/${l.unit}"`,h:'right',bx:'LR'});P('H'+r,F(`G${r}*E${r}`,l.m*l.price),{s:12,n:A2,bx:'LR'});if(l.manual){fit(ws,'C'+r,'D'+r);tall(ws,'B'+r,25)}(by[l.unit]??=[]).push('E'+r);r++}
+ const ft=r;row();r++;const T1=r,B={b:true};P('A'+r,null,{bx:'LRtb'});P('B'+r,null,{bx:'Ltb'});P('C'+r,'TOTAL',{...B,bx:'tb'});P('D'+r,null,{bx:'Rtb'});P('E'+r,F(more.length?by[u0].join('+'):`SUM(E${f}:E${r-1})`,q0),{...B,n:'#,##0',h:'right',bx:'Ltb'});P('F'+r,u0,{...B,h:'center',bx:'Rtb'});P('G'+r,null,{bx:'LRtb'});P('H'+r,F(`SUM(H${f}:H${r-1})`,t.amt),{...B,n:A2,bx:'LRtb'});ws.getRow(r).height=22.7;for(const[u,q]of more){r++;for(const[c,b]of Object.entries({A:'LRtb',B:'Ltb',C:'tb',D:'Rtb',G:'LRtb',H:'LRtb'}))P(c+r,null,{bx:b});P('E'+r,F(by[u].join('+'),q),{...B,n:'#,##0',h:'right',bx:'Ltb'});P('F'+r,u,{...B,h:'center',bx:'Rtb'});ws.getRow(r).height=22.7}
  r+=2;const X=(a,b,o={})=>{P('A'+r,a,{h:'left',...o});if(b)P('B'+r,b,{h:'left',...o});r++};
  P('C'+r,'USD',B);P('D'+r,F('H'+T1,t.amt),{...B,n:'#,##0.00',h:'left'});X(2.1,'Contract value : ');ws.mergeCells(`A${r}:H${r}`);ws.getRow(r).height=32;X(`(SAY TOTAL : ${money(t.amt)})`,'',{s:12,wrap:true});X(2.2,'Payment Format : '+p.pay);X(2.3,'Delivery Location : '+p.deliv);X('Place of loading : '+p.load);X('Port of discharge : '+p.pod);X('Place of delivery : '+p.dest);X(`This contract have value from ${dA(h.cdate)} to ${dA(addM(h.cdate,p.months))}`);
  X('','This contract agreement shall effect upon valid signature by various parties. This contract');X(' is made in 04 copies. Each party keeps 02 copies and effect upon valid signatures.');P('E'+r,'For the Buyer',B);X('For the Seller','',B);r+=3;P('E'+r,name,B);P('A'+r,'LOVETEX INDUSTRIAL VIETNAM CO. LTD.',B);
@@ -334,9 +348,9 @@ async function makeDec(){
  P('H3','INVOICE NO.: ',{b:true,s:12});P('J3',h.pino,{b:true,s:12,h:'left',bx:'R'});P('H4','P/O NO: '+h.po,{b:true,s:12,bx:'B'});P('I4',null,{bx:'B'});P('J4',null,{bx:'RB'});P('H5','DATE',{s:12});P('I5',':',{s:12});P('J5',dB(h.idate),{s:12,h:'left',bx:'R'});
  const hd={b:true,s:10,h:'center',wrap:true};for(const c of'ABCDEFGHIJ')P(c+17,null,{...hd,bx:'LRTB'});ws.getCell('A17').value="Q'ty";ws.getCell('D17').value='DESCRIPTION';ws.getCell('H17').value='UNIT PRICE\n(USD)';ws.getCell('J17').value='AMOUNT\n(USD)';['A17:B17','D17:G17','H17:I17'].forEach(m=>ws.mergeCells(m));ws.getRow(17).height=33;
  let r=18;const row=()=>{P('A'+r,null,{bx:'L'});P('C'+r,null,{bx:'LR'});P('D'+r,null,{bx:'L'});P('G'+r,null,{bx:'R'});P('I'+r,null,{bx:'R'});P('J'+r,null,{bx:'LR'});ws.getRow(r).height=20.25};
- const sub=(x,u)=>{row();glue(ws,r);P('D'+r,x,{b:true,u,s:u?12:11,bx:'L'});r++};sub('HOOK & LOOP FASTENING TAPE',1);P('H18',p.term,{b:true,h:'center',bx:'LR'});ws.mergeCells('H18:J18');sub('P/O NO: '+h.po);const f=r;
- for(const b of blocks){if(b.t){sub(b.t);continue}const l=b.l;row();P('A'+r,l.m,{n:'#,##0',h:'right',bx:'L'});P('B'+r,'M');P('C'+r,lm(l),{bx:'LR'});P('D'+r,`${l.w}mm ${FACE[l.f]}`,{bx:'L'});P('F'+r,l.code);P('G'+r,l.color||null,{bx:'R'});P('H'+r,l.price,{n:'#,##0.000000',h:'right'});P('I'+r,'/M',{bx:'R'});P('J'+r,F(`H${r}*A${r}`,l.m*l.price),{n:'#,##0.00',h:'right',bx:'LR'});r++}
- const ft=r;row();r++;const B={b:true};for(const c of'ABCDEFGHIJ')P(c+r,null,{bx:'TB'+(c==='A'?'L':/[BGJ]/.test(c)?'R':c==='C'?'LR':'')});P('A'+r,F(`SUM(A${f}:A${r-1})`,t.m),{...B,n:'#,##0',h:'right',bx:'LTB'});P('B'+r,'M',{...B,bx:'RTB'});P('J'+r,F(`SUM(J${f}:J${r-1})`,t.amt),{...B,n:'#,##0.00',h:'right',bx:'LRTB'});ws.getRow(r).height=25.5;r++;
+ const sub=(x,u)=>{row();glue(ws,r);P('D'+r,x,{b:true,u,s:u?12:11,bx:'L'});r++};sub('HOOK & LOOP FASTENING TAPE',1);P('H18',p.term,{b:true,h:'center',bx:'LR'});ws.mergeCells('H18:J18');sub('P/O NO: '+h.po);const f=r,by={};
+ for(const b of blocks){if(b.t){sub(b.t);continue}const l=b.l;row();P('A'+r,l.m,{n:'#,##0',h:'right',bx:'L'});P('B'+r,l.unit);P('C'+r,lm(l)||null,{bx:'LR'});P('D'+r,itemName(l),{bx:'L'});if(l.manual){ws.mergeCells(`D${r}:E${r}`);fit(ws,'C'+r,'F'+r,'G'+r);tall(ws,'D'+r,20.6)}(by[l.unit]??=[]).push('A'+r);P('F'+r,l.code);P('G'+r,l.color||null,{bx:'R'});P('H'+r,l.price,{n:'#,##0.000000',h:'right'});P('I'+r,'/'+l.unit,{bx:'R'});P('J'+r,F(`H${r}*A${r}`,l.m*l.price),{n:'#,##0.00',h:'right',bx:'LR'});r++}
+ const ft=r;row();r++;const B={b:true};for(const c of'ABCDEFGHIJ')P(c+r,null,{bx:'TB'+(c==='A'?'L':/[BGJ]/.test(c)?'R':c==='C'?'LR':'')});P('A'+r,F(more.length?by[u0].join('+'):`SUM(A${f}:A${r-1})`,q0),{...B,n:'#,##0',h:'right',bx:'LTB'});P('B'+r,u0,{...B,bx:'RTB'});P('J'+r,F(`SUM(J${f}:J${r-1})`,t.amt),{...B,n:'#,##0.00',h:'right',bx:'LRTB'});ws.getRow(r).height=25.5;r++;for(const[u,q]of more){for(const c of'CDEFGHIJ')P(c+r,null,{bx:'TB'+(/[GJ]/.test(c)?'R':c==='C'?'LR':'')});P('A'+r,F(by[u].join('+'),q),{...B,n:'#,##0',h:'right',bx:'LTB'});P('B'+r,u,{...B,bx:'RTB'});ws.getRow(r).height=20.25;r++}
  P('A'+r,`SAY TOTAL : ${money(t.amt)}`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:J${r+1}`);ws.getRow(r).height=17;ws.getRow(r+1).height=17;r+=3;
  P('A'+r,'SHIPPING MARK',{b:true,s:12});P('J'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('J'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:J${r+6}`,'17:17',ft)}
  /* 裝箱單 */
@@ -347,19 +361,19 @@ async function makeDec(){
  for(const c of'ABCDEFGHIJK')P(c+18,null,{b:true,s:10,h:'center',wrap:true,bx:'LRTB'});[['A','ITEM NO.'],['B','PRODUCT'],['D','NO OF BOXES'],['E','QUANTITY'],['I','NET WEIGHT\n(KGS)'],['K','GROSS WEIGHT\n(KGS)']].forEach(([c,v])=>ws.getCell(c+18).value=v);['B18:C18','E18:H18','I18:J18'].forEach(m=>ws.mergeCells(m));ws.getRow(18).height=33;
  let r=19;const row=()=>{for(const[c,b]of Object.entries({A:'LR',C:'R',D:'LR',E:'L',F:'R',G:'L',H:'R',I:'L',J:'R',K:'LR'}))P(c+r,null,{bx:b});ws.getRow(r).height=18};
  const sub=(x,u)=>{row();glue(ws,r);P('B'+r,x,{b:true,u,s:u?12:11});r++};sub('HOOK & LOOP FASTENING TAPE',1);sub('P/O NO: '+h.po);
- let H='',C='',fr='';const rs=[];
- for(const w of live()){const hh=headOf(w,w.items[0]);if(hh!==H){H=hh;C='';sub(hh)}if(w.sec+w.from!==C){C=w.sec+w.from;sub(SEC[w.sec])}
+ let H='',C='',fr='';const rs=[],by={};
+ for(const w of live()){const hh=headOf(w,w.items[0]);if(hh!==H){H=hh;C='';sub(hh)}if(w.sec+w.from!==C){C=w.sec+w.from;if(SEC[w.sec])sub(SEC[w.sec])}
   const m=w.items.reduce((a,i)=>a+i.m,0),q=r+1,R={h:'right'};rs.push(r);glue(ws,r);
-  row();P('A'+r,`${w.s} - ${w.e}`,{h:'center',bx:'LR'});P('B'+r,nameOf(w,1));P('C'+r,col(w.items[0]),{bx:'R'});P('D'+r,w.ctn,{h:'center',n:'#,##0',bx:'LR'});P('E'+r,m,{...R,n:'#,##0',bx:'L'});P('F'+r,'M',{bx:'R'});P('G'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'L'});P('H'+r,'KG',{bx:'R'});P('I'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'LR'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(`D${r}*K${q}`,r6(w.ctn*w.gw)),{...R,n:'#,##0.00',bx:'LR'});r++;
+  row();P('A'+r,`${w.s} - ${w.e}`,{h:'center',bx:'LR'});P('B'+r,nameOf(w,1));P('C'+r,col(w.items[0]),{bx:'R'});P('D'+r,w.ctn,{h:'center',n:'#,##0',bx:'LR'});P('E'+r,m,{...R,n:'#,##0',bx:'L'});const un=w.items[0].unit;P('F'+r,un,{bx:'R'});if(w.manual){fit(ws,'C'+r,'E'+r);tall(ws,'B'+r,26.6)}(by[un]??=[]).push('E'+r);P('G'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'L'});P('H'+r,'KG',{bx:'R'});P('I'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'LR'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(`D${r}*K${q}`,r6(w.ctn*w.gw)),{...R,n:'#,##0.00',bx:'LR'});r++;
   row();const at='"(@"#,##0.00")"';P('E'+r,F(`E${r-1}/D${r-1}`,r6(m/w.ctn)),{...R,n:'"(@"#,##0")"',bx:'LR'});ws.mergeCells(`E${r}:F${r}`);P('G'+r,F(`I${r}`,w.nw),{...R,n:at,bx:'LR'});ws.mergeCells(`G${r}:H${r}`);P('I'+r,w.nw,{...R,n:at,bx:'LR'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,w.gw,{...R,n:at,bx:'LR'});r++}
  const ft=r,sum=c=>rs.map(x=>c+x).join('+'),B={b:true,h:'right',n:'#,##0.00'};
- P('A'+r,`TOTAL : ${words(t.ctn).replace(/-/g,' ')} (${t.ctn}) CARTONS ONLY.`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:D${r}`);P('E'+r,F(sum('E'),t.m),{...B,n:'#,##0',bx:'LTB'});P('F'+r,'M',{b:true,bx:'RTB'});P('G'+r,F(sum('G'),t.nw),{...B,bx:'LTB'});P('H'+r,'KG',{b:true,bx:'RTB'});P('I'+r,F(sum('I'),t.nw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});P('J'+r,null,{bx:'RTB'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(sum('K'),t.gw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});ws.getRow(r).height=34;ws.getColumn(7).width=12;r+=2;
+ P('A'+r,`TOTAL : ${words(t.ctn).replace(/-/g,' ')} (${t.ctn}) CARTONS ONLY.`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:D${r}`);P('E'+r,F(by[u0]?.join('+')||'0',q0),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u0,{b:true,bx:'RTB'});P('G'+r,F(sum('G'),t.nw),{...B,bx:'LTB'});P('H'+r,'KG',{b:true,bx:'RTB'});P('I'+r,F(sum('I'),t.nw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});P('J'+r,null,{bx:'RTB'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(sum('K'),t.gw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});ws.getRow(r).height=34;for(const[u,q]of more){r++;P('E'+r,F(by[u].join('+'),q),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u,{b:true,bx:'RTB'});ws.getRow(r).height=20.25}ws.getColumn(7).width=12;r+=2;
  P('A'+r,'SHIPPING MARK',{b:true,s:12});P('K'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('K'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:K${r+6}`,'18:18',ft)}
  /* 合併：同料號同單價 */
  {const ws=wb.addWorksheet('GOP'),P=pen(ws,TN,11);widths(ws,[34,14,12,5,12,5,14]);'STK,MÃ HÀNG,SỐ MÉT,,ĐƠN GIÁ,,TRỊ GIÁ'.split(',').forEach((x,i)=>P('ABCDEFG'[i]+1,x||null,{b:true,bx:'B'}));
- const g=new Map();ls.forEach((l,i)=>{const k=lm(l)+'|'+l.price;const o=g.get(k)||{c:lm(l),n:[],m:0,p:l.price};o.n.push(i+1);o.m+=l.m;g.set(k,o)});
- let r=2;const sfx=/(\d+)\D*$/.exec(h.po)?.[1]||'';for(const o of g.values()){P('A'+r,o.n.join('.')+(sfx?'/'+sfx:''));P('B'+r,o.c);P('C'+r,o.m,{n:'#,##0'});P('D'+r,'M');P('E'+r,o.p,{n:'0.000000'});P('F'+r,'/M');P('G'+r,F(`C${r}*E${r}`,o.m*o.p),{n:'#,##0.00'});r++}
- P('C'+r,F(`SUM(C2:C${r-1})`,t.m),{b:true,n:'#,##0',bx:'T'});P('G'+r,F(`SUM(G2:G${r-1})`,t.amt),{b:true,n:'#,##0.00',bx:'T'});page(ws,`A1:G${r}`)}
+ const g=new Map();ls.forEach((l,i)=>{const k=[lm(l)||itemName(l),l.unit,l.price].join('|');const o=g.get(k)||{c:lm(l)||itemName(l),u:l.unit,n:[],m:0,p:l.price};o.n.push(i+1);o.m+=l.m;g.set(k,o)});
+ let r=2;const by={},sfx=/(\d+)\D*$/.exec(h.po)?.[1]||'';for(const o of g.values()){P('A'+r,o.n.join('.')+(sfx?'/'+sfx:''));P('B'+r,o.c);if(o.c.length>12)fit(ws,'B'+r);P('C'+r,o.m,{n:'#,##0'});P('D'+r,o.u);P('E'+r,o.p,{n:'0.000000'});P('F'+r,'/'+o.u);(by[o.u]??=[]).push('C'+r);P('G'+r,F(`C${r}*E${r}`,o.m*o.p),{n:'#,##0.00'});r++}
+ P('C'+r,F(more.length?by[u0].join('+'):`SUM(C2:C${r-1})`,q0),{b:true,n:'#,##0',bx:'T'});if(more.length)P('D'+r,u0,{b:true});P('G'+r,F(`SUM(G2:G${r-1})`,t.amt),{b:true,n:'#,##0.00',bx:'T'});for(const[u,q]of more){r++;P('C'+r,F(by[u].join('+'),q),{b:true,n:'#,##0'});P('D'+r,u,{b:true})}page(ws,`A1:G${r}`)}
  return wb;
 }
 
@@ -373,12 +387,13 @@ function render(){
  $('undo').disabled=!hist.length;
  $('files').innerHTML=S.files.map(f=>`<li class="${f.ok?'o':'e'}"><b style="color:var(--${f.ok?'ok':'red'})">${f.ok?'✓':'✕'}</b> ${esc(f.n)}：${esc(L(...f.t))}</li>`).join('');
  const ns=numbered();let h=`<thead><tr>${[L('起始箱號','Từ thùng'),L('到','Đến'),L('品名','Tên hàng'),L('色號','Màu'),L('米數','Mét'),L('箱數','Số thùng'),L('米/箱','Mét/thùng'),L('淨重/箱','N.W./thùng'),L('毛重/箱','G.W./thùng'),L('單價 USD','Đơn giá'),''].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
- let band='';if(!ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:28px 6px">${blocked()?esc(piText()+'. '+L(...BLOCK)):L('放入 PI 後，這裡會自動排好每一列的箱號、箱數和重量。','Sau khi thả PI, số thùng và trọng lượng sẽ tự điền ở đây.')}</td></tr>`;
- ns.forEach((w,r)=>{const b=w.brand+w.sec+w.from+w.mat;if(b!==band){band=b;h+=`<tr class="band"><td colspan="11">${esc(w.mat)} ${L({HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec],SEC[w.sec])}，${esc(w.brand)}${w.from?`，FROM ${esc(w.from)}`:''}</td></tr>`}
+ let band='';if(blocked()&&ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:14px 6px">${esc(piText()+'. '+L(...BLOCK))}</td></tr>`;if(!ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:28px 6px">${blocked()?esc(piText()+'. '+L(...BLOCK)):L('放入 PI 後，這裡會自動排好每一列的箱號、箱數和重量。','Sau khi thả PI, số thùng và trọng lượng sẽ tự điền ở đây.')}</td></tr>`;
+ ns.forEach((w,r)=>{const b=w.brand+w.sec+w.from+w.mat;if(b!==band){band=b;h+=`<tr class="band"><td colspan="11">${w.manual?L('加工品、加工帶','Hàng gia công'):`${esc(w.mat)} ${L({HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec],SEC[w.sec])}，${esc(w.brand)}`}${w.from?`，FROM ${esc(w.from)}`:''}</td></tr>`}
   if(w.skip||w.off)h+=`<tr class="gap"><td colspan="11"><div class="row" style="flex-wrap:nowrap"><span style="white-space:nowrap">${w.off?L('延後','Hoãn')+` ${w.s}~${w.e}`:L('空號','Trống')+` ${w.skip.join('~')}`}</span><input id="gap-${r}" value="${esc(w.gap)}" placeholder="${esc(L('PCL 上要寫的說明，例：C/NO 61~80: 102mm HOOK&LOOP*20 箱 延後','Ghi chú trên PCL'))}" aria-label="${L('空號說明','Ghi chú')}"></div></td></tr>`;
-  w.items.forEach((i,k)=>{const lb=nameOf(w,1)+' '+i.code;h+=`<tr class="${w.off?'off':''}">`+(k?'<td></td><td></td>':`<td style="width:86px">${inp('start-'+r,w.s,w.s==null,L('起始箱號','Từ thùng')+' '+lb)}</td><td class="n">${w.e??''}</td>`)+`<td style="white-space:nowrap">${esc(i.w)}mm ${FACE[i.f]}</td><td>${esc(col(i))}</td><td style="width:104px">${inp(`m-${r}-${k}`,i.m,!i.m,L('米數','Mét')+' '+lb)}</td>`+(k?'<td></td>':`<td style="width:78px">${inp('ctn-'+r,w.ctn,!w.ctn||w.ctn%1,L('箱數','Số thùng')+' '+lb)}</td>`)+`<td class="n">${w.ctn?fmt(i.m/w.ctn,(i.m/w.ctn)%1?1:0):''}</td>`+(k?'<td></td><td></td>':`<td style="width:80px">${inp('nw-'+r,w.nw,!w.nw,'N.W. '+lb)}</td><td style="width:80px">${inp('gw-'+r,w.gw,!w.gw,'G.W. '+lb)}</td>`)+`<td class="n">${i.price??''}</td><td>${k?'':`<button data-off="${r}">${w.off?L('恢復','Xuất lại'):L('延後','Hoãn')}</button>`}</td></tr>`})});
+  w.items.forEach((i,k)=>{const lb=nameOf(w,1)+' '+i.code;h+=`<tr class="${w.off?'off':''}">`+(k?'<td></td><td></td>':`<td style="width:86px">${inp('start-'+r,w.s,w.s==null,L('起始箱號','Từ thùng')+' '+lb)}</td><td class="n">${w.e??''}</td>`)+`<td style="${w.manual?'max-width:230px;overflow-wrap:anywhere':'white-space:nowrap'}">${esc(itemName(i))}${i.partNo?`<br><small class="mut">${esc(i.partNo)}</small>`:''}</td><td>${esc(col(i))}</td><td style="width:104px">${inp(`m-${r}-${k}`,i.m,!i.m,L('米數','Mét')+' '+lb)}${i.unit==='M'?'':`<small class="mut">${esc(unit(i.unit))}</small>`}</td>`+(k?'<td></td>':`<td style="width:78px">${inp('ctn-'+r,w.ctn,!w.ctn||w.ctn%1,L('箱數','Số thùng')+' '+lb)}</td>`)+`<td class="n">${w.ctn?fmt(i.m/w.ctn,(i.m/w.ctn)%1?1:0):''}</td>`+(k?'<td></td><td></td>':`<td style="width:80px">${inp('nw-'+r,w.nw,!w.nw,'N.W. '+lb)}</td><td style="width:80px">${inp('gw-'+r,w.gw,!w.gw,'G.W. '+lb)}</td>`)+`<td class="n">${i.price??''}</td><td>${k?'':`<button data-off="${r}">${w.off?L('恢復','Xuất lại'):L('延後','Hoãn')}</button>`}${w.manual?` <button data-edit="${r}">${L('修改','Sửa')}</button> <button data-del="${r}">${L('刪除','Xóa')}</button>`:''}</td></tr>`})});
  $('pack').innerHTML=h+'</tbody>';
- const t=totals();$('tot').innerHTML=ns.length?[[L('箱數','Số thùng'),fmt(t.ctn)],[L('米數','Mét'),fmt(t.m)],[L('淨重 KG','N.W. KG'),fmt(t.nw,2)],[L('毛重 KG','G.W. KG'),fmt(t.gw,2)],[L('金額 USD','Trị giá USD'),fmt(t.amt,2)],[L('箱號','Số hiệu thùng'),esc(ranges())]].map(x=>`<div><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`).join(''):'';
+ const t=totals();$('tot').innerHTML=ns.length?[[L('箱數','Số thùng'),fmt(t.ctn)],...t.units.map(([u,q])=>[u==='M'?L('米數','Mét'):L('數量','Số lượng')+' '+unit(u),fmt(q,q%1?1:0)]),[L('淨重 KG','N.W. KG'),fmt(t.nw,2)],[L('毛重 KG','G.W. KG'),fmt(t.gw,2)],[L('金額 USD','Trị giá USD'),fmt(t.amt,2)],[L('箱號','Số hiệu thùng'),esc(ranges())]].map(x=>`<div><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`).join(''):'';
+ drawAdd();
  $('ship').innerHTML=SHIP.map(([k,z,v,ty])=>`<label>${L(z,v||z)}<input id="ship-${k}" type="${ty||'text'}" value="${esc(S.ship[k])}"></label>`).join('');
  const p=prof();$('prof').innerHTML=S.cust?PROF.map(([k,z,v,ty])=>`<label${ty==='area'?' style="grid-column:1/-1"':''}>${L(z,v)}${ty==='area'?`<textarea id="prof-${k}" rows="8">${esc(p[k])}</textarea>`:ty==='img'?`<input id="prof-img" type="file" accept="image/png,image/jpeg">`:`<input id="prof-${k}" value="${esc(p[k])}">`}</label>`).join(''):`<p class="mut">${L('放入 PI 後顯示。','Hiện sau khi thả PI.')}</p>`;
  $('spec').innerHTML=S.cust?`<tr><th>${L('規格','Quy cách')}</th><th>${L('每箱每面米數','Mét/mặt/thùng')}</th><th>N.W.</th><th>G.W.</th></tr>`+Object.entries(p.spec).map(([k,v])=>{const[m,w,s]=k.split('|');return`<tr><td>${esc(m)} ${esc(w)}mm ${SEC[s]}</td>${v.map((x,i)=>`<td><input data-spec="${esc(k)}" data-i="${i}" id="spec-${esc(k)}-${i}" value="${x??''}" aria-label="${esc(k)}"></td>`).join('')}</tr>`}).join(''):'';
@@ -388,10 +403,23 @@ function render(){
  const bad=numbered().some(w=>!w.off&&(!w.ctn||w.ctn%1||!w.nw||!w.gw||w.s==null));
  $('dlP').disabled=blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
 }
+/* 手動新增品項：表單內容放在 form，畫面重畫也不會不見 */
+const ADD=[['desc','品名（會印在文件上）','Tên hàng (in trên chứng từ)'],['partNo','料號（查詢單上的）','Mã hàng (trên phiếu tra cứu)'],['cus','報關料號','Mã khai báo hải quan'],['code','色號','Mã màu'],['color','顏色','Tên màu'],['qty','數量','Số lượng'],['unit','單位','Đơn vị'],['ctn','箱數','Số thùng'],['nw','淨重/箱 KG','N.W./thùng KG'],['gw','毛重/箱 KG','G.W./thùng KG'],['price','單價 USD','Đơn giá USD']];
+const empty=()=>({...Object.fromEntries(ADD.map(a=>[a[0],''])),unit:'PC'});let form=empty(),editing=null;
+function drawAdd(){
+ if(editing!=null&&!S.rows[editing]?.manual){editing=null;form=empty()}
+ $('addf').innerHTML=ADD.map(([k,z,v])=>`<label>${L(z,v)}${k==='unit'?`<select id="add-unit">${Object.keys(UNIT).map(u=>`<option value="${u}"${form.unit===u?' selected':''}>${u}（${unit(u)}）</option>`).join('')}</select>`:`<input id="add-${k}" value="${esc(form[k])}"${/^(qty|ctn|nw|gw|price)$/.test(k)?' inputmode="decimal"':''}>`}</label>`).join('');
+ $('addok').textContent=editing==null?L('加入','Thêm'):L('儲存修改','Lưu');$('addno').hidden=editing==null}
+function addRow(){
+ const x={...form};for(const k of['desc','partNo','cus','code','color'])x[k]=x[k].trim();for(const k of['qty','ctn','nw','gw','price'])x[k]=typed(form[k],/qty|ctn/.test(k));
+ const bad=ADD.filter(([k])=>k==='desc'?!x.desc:/^(qty|ctn)$/.test(k)?!(x[k]>0):/^(nw|gw|price)$/.test(k)&&form[k].trim()&&x[k]==null);
+ if(bad.length){$('addmsg').textContent=L('請檢查：','Hãy kiểm tra: ')+bad.map(a=>L(a[1],a[2])).join('、');return}
+ mark();if(editing!=null){const o=S.rows[editing];S.rows[editing]={...manualRow(x,o.piDesc),start:o.start,gap:o.gap,off:o.off}}else S.rows=place(S.rows.filter(w=>!w.manual),[...S.rows.filter(w=>w.manual),manualRow(x)]);
+ editing=null;form=empty();$('addmsg').textContent='';update()}
 const persist=()=>put('pcl.draft',S);
 let pend=0;function update(){persist();clearTimeout(pend);pend=setTimeout(()=>{const a=document.activeElement?.id;render();const e=a&&$(a);if(e&&e!==document.activeElement){e.focus();if(e.select&&/^(start|m|ctn|nw|gw)-/.test(a))e.select()}},0)}
 const mark=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
-function learn(w){const sp=prof().spec,k=key(w);if(S.cust&&!sp[k]&&w.nw&&w.gw&&w.ctn){sp[k]=[r6(w.items[0].m/w.ctn),w.nw,w.gw];saveProf()}}
+function learn(w){if(w.manual)return;const sp=prof().spec,k=key(w);if(S.cust&&!sp[k]&&w.nw&&w.gw&&w.ctn){sp[k]=[r6(w.items[0].m/w.ctn),w.nw,w.gw];saveProf()}}
 function setCust(b){const u=b.toUpperCase();let k=Object.keys(profs).find(k=>new RegExp('(^|\\W)'+k.replace(/\W/g,'\\$&')+'(\\W|$)').test(u));
  if(!k){k=u.split(/[\s,]+/).slice(0,2).join(' ');profs[k]={...structuredClone(BLANK),pclCust:k,mark:u.split(/\s+/)[0]};saveProf()}S.cust=k}
 
@@ -410,16 +438,19 @@ async function take(list){
   S.files=[...S.files.filter(x=>x.n!==f.name),{n:f.name,ok,t}].slice(-6)}
  if(got.old){setCust(got.old.buyer);const isNew=!DEFAULTS[S.cust];const{buyer,...x}=got.old;for(const k in x)if(isNew||!prof()[k])profs[S.cust][k]=x[k];saveProf()}
  if(got.pi){const p=got.pi,h=S.ship;S.pi=p;S.ack=[];setCust(p.buyer||'?');
-  const other=h.po&&h.po!==p.po;if(other){S.query=null;h.vessel=h.etd=h.rev='';if(!got.pcl){S.rows=[];S.src=''}}
+  const other=h.po&&h.po!==p.po;if(other){S.query=null;S.pclOdd=[];S.rows=S.rows.filter(w=>!w.manual);h.vessel=h.etd=h.rev='';if(!got.pcl){S.rows=S.rows.filter(w=>w.manual);S.src=''}}
   Object.assign(h,{pino:p.pino||'',po:p.po||'',buyer:p.buyer||'',a1:p.a1||'',a2:p.a2||''});if(other||!h.pclno)h.pclno=p.pino||'';if(other||!h.pdate)h.pdate=p.pdate||'';
-  if(S.src!=='pcl'&&!got.pcl){S.rows=blocked()?[]:build(p);S.src='pi'}}
- if(got.pcl){const c=got.pcl;S.rows=c.rows;S.src='pcl';S.pclPo=c.po;S.ship.pclno=c.no||S.ship.pclno;S.ship.pdate=c.pdate||S.ship.pdate;S.ship.rev=c.rev||S.ship.rev;if(!S.ship.po)S.ship.po=c.po;S.rows.forEach(learn)}
+  if(S.src!=='pcl'&&!got.pcl){S.rows=[...(blocked()?[]:build(p)),...S.rows.filter(w=>w.manual)];S.src='pi'}
+  S.rows.push(...missingManual(p.raw,S.rows))}
+ if(got.pcl){const c=got.pcl;S.rows=[...c.rows,...S.rows.filter(w=>w.manual)];S.pclOdd=c.odd;S.src='pcl';S.pclPo=c.po;S.ship.pclno=c.no||S.ship.pclno;S.ship.pdate=c.pdate||S.ship.pdate;S.ship.rev=c.rev||S.ship.rev;if(!S.ship.po)S.ship.po=c.po;S.rows.forEach(learn)}
  if(newQ){S.query=newQ;S.ack=[]}
+ S.rows=place(S.rows.filter(w=>!w.manual),S.rows.filter(w=>w.manual));editing=null;
  if(S.src==='pcl')match();
  update();
 }
 
 /* 事件 */
+$('addf').addEventListener('input',e=>{form[e.target.id.slice(4)]=e.target.value});
 $('paste').addEventListener('input',e=>{const t=e.target.value;if(!t.trim())return;const q=readQueryText(t),n=L('貼上的查詢單','Phiếu đã dán');if(q.length){mark();S.query=q;S.ack=[];e.target.value=''}
  S.files=[...S.files.filter(x=>!x.paste),{n,paste:true,ok:!!q.length,t:q.length?[`${q.length} 項`,`${q.length} mục`]:['讀不到，請連表頭（料號、顏色、卷長、片捲數、箱數）一起複製','Không đọc được, hãy chép cả dòng tiêu đề']}].slice(-6);update()});
 document.addEventListener('change',async ev=>{const e=ev.target,id=e.id;
@@ -432,10 +463,14 @@ document.addEventListener('change',async ev=>{const e=ev.target,id=e.id;
  if(a==='prof'){if(b==='img'){const f=e.files[0];if(f){const r=new FileReader();r.onload=()=>{profs[S.cust].img=r.result;saveProf();say(L('嘜頭照片已更換。','Đã đổi ảnh.'))};r.readAsDataURL(f)}return}
   profs[S.cust][b]=/^(months|mr)$/.test(b)?num(e.value)||0:e.value;saveProf();return update()}
  const w=S.rows[+b];if(!w)return;mark();
- if(a==='gap')w.gap=e.value.trim();else if(a==='m')w.items[+c].m=num(e.value)||0;else if(a==='start')w.start=num(e.value);else if(a==='ctn')w.ctn=num(e.value);else if(a==='nw'||a==='gw'){w[a]=num(e.value);learn(w)}
+ if(a==='gap')w.gap=e.value.trim();else if(a==='m')w.items[+c].m=typed(e.value,true)||0;else if(a==='start')w.start=typed(e.value,true);else if(a==='ctn')w.ctn=typed(e.value,true);else if(a==='nw'||a==='gw'){w[a]=typed(e.value);learn(w)}
  update()});
 document.addEventListener('click',ev=>{const e=ev.target.closest('button');if(!e)return;
  if(e.dataset.off){mark();const w=S.rows[+e.dataset.off];if(!w.off)w.start??=numbered()[+e.dataset.off].s;w.off=!w.off;w.gap='';update()}
+ else if(e.dataset.edit){editing=+e.dataset.edit;const w=S.rows[editing],i=w.items[0];form=Object.fromEntries(Object.entries({...i,qty:i.m,ctn:w.ctn,nw:w.nw,gw:w.gw}).filter(([k])=>k in empty()).map(([k,v])=>[k,String(v??'')]));$('add').open=true;$('addmsg').textContent='';render();$('add').scrollIntoView({block:'center'});$('add-desc').focus()}
+ else if(e.dataset.del){mark();S.rows.splice(+e.dataset.del,1);editing=null;form=empty();update()}
+ else if(e.id==='addok')addRow()
+ else if(e.id==='addno'){editing=null;form=empty();$('addmsg').textContent='';render()}
  else if(e.id==='lang'){lang=lang==='zh'?'vi':'zh';put('pcl.lang',lang);render()}
  else if(e.id==='undo'&&hist.length){S=JSON.parse(hist.pop());update()}
  else if(e.id==='clear'){mark();S=fresh();say('');update()}

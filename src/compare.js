@@ -13,6 +13,9 @@ export function compare(items, rows) {
     const row = rows.find(r => !used.has(r) && ok(item, r));
     if (row) { used.add(row); pairs.set(item, row); }
   });
+  // 加工品沒有尺寸可比，靠同事填的料號
+  pass((i, r) => !!i.partNo && i.partNo.toUpperCase() === r.partNo.toUpperCase() && near(i.qty, qtyOf(r, i.unit)) && near(i.ctn, r.ctn)
+    && (!i.colorCode || !r.colorCode || i.spec.kind === 'processed' && !i.manual || i.colorCode.toUpperCase() === r.colorCode.toUpperCase()));
   pass((i, r) => samePack(i, r) && i.spec.mm != null && near(i.spec.mm, r.spec.mm));
   const exact = new Set(pairs.keys());
   pass(samePack);
