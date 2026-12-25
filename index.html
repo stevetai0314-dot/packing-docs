@@ -34,8 +34,9 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 #files{margin:12px 0 0;padding:0;list-style:none;font-size:15px}#files li{padding:3px 0;overflow-wrap:anywhere}#chk{overflow-wrap:anywhere}
 </style>
 <section><h2 data-vi="1. Thả file Excel vào">1. 放入 Excel</h2>
-<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm,.xls"><b data-vi="Kéo thả PI vào đây, hoặc bấm để chọn">把 PI 拖進來，或點這裡選檔</b>
-<span data-vi="Nếu PCL đã sửa, thả cả PCL vào: số thùng và số mét sẽ theo PCL.">PCL 有改過就一起放進來，箱號和米數會以 PCL 為準。</span></label>
+<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm,.xls,.json"><b data-vi="Kéo thả PI vào đây, hoặc bấm để chọn">把 PI 拖進來，或點這裡選檔</b>
+<span data-vi="Nếu PCL đã sửa, thả cả PCL vào: số thùng và số mét sẽ theo PCL.">PCL 有改過就一起放進來，箱號和米數會以 PCL 為準。</span>
+<span style="display:block" data-vi="Nhận bàn giao: thả file bàn giao (.json) vào đây để làm tiếp.">接續同事的進度：把交接檔（.json）放進來。</span></label>
 <ul id="files"></ul>
 <label style="margin:14px 0"><span data-vi="Dán phiếu tra cứu (chép cả dòng tiêu đề), hoặc thả file phiếu vào ô trên">貼上查詢單（連表頭一起複製），或把查詢單檔案放進上面</span><textarea id="paste" rows="3" spellcheck="false"></textarea></label>
 <p class="mut" data-vi="File chỉ được đọc trên máy này, không gửi đi đâu. Khách mới: thả một file khai báo cũ để lấy thông tin cố định.">檔案只在這台電腦上讀取，不會上傳。新客戶可放一份舊的報關檔，會帶入代表人、付款條件、港口等固定資料。</p></section>
@@ -70,7 +71,8 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <p class="mut" data-vi="Chép đoạn này gửi cho kinh doanh. Điền giá sau dấu = rồi dán lại vào đây, thay toàn bộ nội dung cũ.">把這段複製給業務，在每一行的 = 後面填單價，再整段貼回這裡蓋掉原本的。</p>
 <textarea id="ptext" rows="14" spellcheck="false" aria-label="單價文字 / Văn bản đơn giá"></textarea>
 <div class="row" style="margin-top:10px"><button class="main" id="pread" data-vi="Đọc giá từ văn bản">讀入單價</button><button id="pcopy" data-vi="Sao chép văn bản">複製文字</button></div></details>
-<div id="pmsg" role="alert"></div></section>
+<div id="pmsg" role="alert"></div>
+<div class="row" style="margin-top:14px"><button data-hand data-vi="Lưu file bàn giao cho người tiếp theo">存交接檔給下一位</button></div></section>
 
 <section><h2 data-vi="3. Thông tin lô hàng">3. 這一批的資料</h2>
 <div class="grid" id="ship"></div>
@@ -84,7 +86,8 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 
 <style>#chk{list-style:none;margin:0 0 16px;padding:0}#chk li{padding:7px 0;border-bottom:1px solid var(--line)}#chk b{margin-right:8px}.e b{color:var(--red)}.w b{color:var(--amb)}.o b{color:var(--ok)}#msg{min-height:24px;margin-top:10px}</style>
 <section><h2 data-vi="4. Kiểm tra và tải xuống">4. 檢查與下載</h2><ul id="chk"></ul>
-<div class="row"><button class="main" id="dlP" data-vi="Tải PCL">下載 PCL</button><button class="main" id="dlD" data-vi="Tải bộ khai báo">下載報關檔</button></div><div id="msg" role="status"></div></section>
+<div class="row"><button class="main" id="dlP" data-vi="Tải PCL">下載 PCL</button><button class="main" id="dlD" data-vi="Tải bộ khai báo">下載報關檔</button><button data-hand data-vi="Lưu file bàn giao cho người tiếp theo">存交接檔給下一位</button></div>
+<p class="mut" style="margin-top:10px" data-vi="File bàn giao có toàn bộ tiến độ của đơn này, gồm đơn giá và thông tin khách. Chỉ gửi riêng cho đồng nghiệp, không đăng công khai.">交接檔有這一單的全部進度，包含單價和客戶資料。只能私下傳給同事，不要公開。</p><div id="msg" role="status"></div></section>
 </main>
 <!--LIBS-->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -95,10 +98,11 @@ import {readBook as readAny} from './src/readbook.js';
 import {readPI} from './src/pi.js';
 import {readQuerySheet,readQueryText,qtyOf} from './src/query.js';
 import {typed} from './src/cell.js';
+import {packOrder,openOrder,mergeProfile} from './src/handoff.js';
 import {applyPrices,priceRows,priceText,readPrices} from './src/prices.js';
 import {canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
-const VERSION='1.3';
+const VERSION='1.4';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/,/g,''));return isFinite(n)?n:null};
@@ -417,7 +421,7 @@ function render(){
  const d=diffs();$('diff').innerHTML=drawDiff(d);if(open(d))c.unshift(['e',L(`PI 和查詢單還有 ${open(d)} 項差異沒確認。`,`Còn ${open(d)} khác biệt giữa PI và phiếu chưa xác nhận.`)]);
  $('chk').innerHTML=c.map(([k,x])=>`<li class="${k}"><b>${{e:L('要處理','Phải sửa'),w:L('留意','Lưu ý'),o:L('正確','Đúng')}[k]}</b>${esc(x)}</li>`).join('');
  const bad=numbered().some(w=>!w.off&&(!w.ctn||w.ctn%1||!w.nw||!w.gw||w.s==null));
- $('dlP').disabled=blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
+ document.querySelectorAll('[data-hand]').forEach(b=>b.disabled=!S.rows.length);$('dlP').disabled=blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
 }
 /* 手動新增品項：表單內容放在 form，畫面重畫也不會不見 */
 const ADD=[['desc','品名（會印在文件上）','Tên hàng (in trên chứng từ)'],['partNo','料號（查詢單上的）','Mã hàng (trên phiếu tra cứu)'],['cus','報關料號','Mã khai báo hải quan'],['code','色號','Mã màu'],['color','顏色','Tên màu'],['qty','數量','Số lượng'],['unit','單位','Đơn vị'],['ctn','箱數','Số thùng'],['nw','淨重/箱 KG','N.W./thùng KG'],['gw','毛重/箱 KG','G.W./thùng KG'],['price','單價 USD','Đơn giá USD']];
@@ -452,8 +456,23 @@ function learn(w){if(w.manual)return;const sp=prof().spec,k=key(w);if(S.cust&&!s
 function setCust(b){const u=b.toUpperCase();let k=Object.keys(profs).find(k=>new RegExp('(^|\\W)'+k.replace(/\W/g,'\\$&')+'(\\W|$)').test(u));
  if(!k){k=u.split(/[\s,]+/).slice(0,2).join(' ');profs[k]={...structuredClone(BLANK),pclCust:k,mark:u.split(/\s+/)[0]};saveProf()}S.cust=k}
 
+// 接續同事的進度：整單換成交接檔的內容（可以按復原）
+function resume(r){
+ S={...fresh(),...r.order};const k=S.cust;if(k){profs[k]=mergeProfile({...structuredClone(BLANK),...profs[k]},r.profile);saveProf()}
+ editing=null;form=empty();draftText=null;ptMsg='';
+ const g=priceRows(S.rows),d=new Date(r.savedAt),at=isNaN(d)?'':d.toLocaleString('sv-SE').slice(0,16);
+ return[`交接檔，${at} 存的，單價已填 ${g.filter(x=>x.price).length} / ${g.length} 項。還缺什麼請看第 4 區`,`File bàn giao, lưu lúc ${at}, đã điền ${g.filter(x=>x.price).length} / ${g.length} đơn giá. Xem mục 4 để biết còn thiếu gì`]}
+function handOff(){
+ if(draftText!=null){ptMsg=L('文字框的單價還沒讀入，請先按「讀入單價」再存交接檔。','Giá trong ô văn bản chưa được đọc, hãy bấm "Đọc giá từ văn bản" trước.');drawPrice();$('ptd').open=true;$('pmsg').scrollIntoView({block:'center'});return}
+ const d=new Date(),z=x=>String(x).padStart(2,'0');
+ save(`${short()} 交接 ${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`,new Blob([JSON.stringify(packOrder(S,prof(),VERSION,d))],{type:'application/json'}))}
+
 async function take(list){
- mark();const got={};let newQ=null;
+ mark();
+ const json=list.filter(f=>/\.json$/i.test(f.name));list=list.filter(f=>!json.includes(f));
+ for(const f of json){const r=openOrder(await f.text()),t=r?resume(r):['不是交接檔。客戶設定檔請用第 3 區的「匯入設定」','Không phải file bàn giao. File cài đặt hãy nhập ở mục 3'];S.files=[...S.files.filter(x=>x.n!==f.name),{n:f.name,ok:!!r,t}].slice(-6)}
+ if(!list.length)return update();
+ const got={};let newQ=null;
  for(const f of list){let t,q,ok=true;
   try{if(!/\.xls[xm]?$/i.test(f.name))throw Error('type');
    const buf=await f.arrayBuffer(),any=readAny(new Uint8Array(buf)),sh=/\.xls$/i.test(f.name)?from1(any):await readBook(buf),all=s=>s.rows.slice(0,25).flat().map(txt).join('\n');
@@ -505,6 +524,7 @@ document.addEventListener('click',ev=>{const e=ev.target.closest('button');if(!e
  if(e.dataset.off){mark();const w=S.rows[+e.dataset.off];if(!w.off)w.start??=numbered()[+e.dataset.off].s;w.off=!w.off;w.gap='';update()}
  else if(e.dataset.edit){editing=+e.dataset.edit;const w=S.rows[editing],i=w.items[0];form=Object.fromEntries(Object.entries({...i,qty:i.m,ctn:w.ctn,nw:w.nw,gw:w.gw}).filter(([k])=>k in empty()).map(([k,v])=>[k,String(v??'')]));$('add').open=true;$('addmsg').textContent='';render();$('add').scrollIntoView({block:'center'});$('add-desc').focus()}
  else if(e.dataset.del){mark();S.rows.splice(+e.dataset.del,1);editing=null;form=empty();update()}
+ else if('hand' in e.dataset)handOff()
  else if(e.id==='pread')takePriceText()
  else if(e.id==='pcopy')navigator.clipboard.writeText($('ptext').value).then(()=>{ptMsg=L('已複製。','Đã sao chép.');drawPrice()},()=>{$('ptext').select();ptMsg=L('無法自動複製，文字已選取，請按 Ctrl+C。','Không tự chép được, hãy bấm Ctrl+C.');$('pmsg').textContent=ptMsg})
  else if(e.id==='addok')addRow()

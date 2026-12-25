@@ -1,6 +1,7 @@
 # 客戶資料一律不進 GitHub
 private/
 settings*.json
+*交接*.json
 *.xls
 *.xlsx
 *.xlsm
