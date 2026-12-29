@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { lock, unlock, isLocked, newPassword } from '../src/lock.js';
 
 test('同一個密碼打得開，內容一樣；檔案裡看不到原文', async () => {
-  const t=await lock('ACME 單價 0.1175 '.repeat(20000),'K7M4-P2XQ'); assert.ok(isLocked(t)); assert.ok(!t.includes('ACME')); assert.ok(!t.includes('K7M4'));
+  const t=await lock('ACME 單價 0.1175 '.repeat(20000),'K7M4-P2XQ'); assert.ok(isLocked(t)); /* 密文是亂碼，會碰巧拼出短字，要比整段 */ for(const x of ['ACME 單價','0.1175','K7M4-P2XQ','K7M4P2XQ']) assert.ok(!t.includes(x));
   assert.equal(await unlock(t,'K7M4-P2XQ'),'ACME 單價 0.1175 '.repeat(20000)); assert.equal(await unlock(t,' k7m4p2xq '),'ACME 單價 0.1175 '.repeat(20000));
 });
 test('密碼錯、檔案被改過，都打不開', async () => {
