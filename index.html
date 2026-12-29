@@ -99,7 +99,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <style>#chk{list-style:none;margin:0 0 16px;padding:0}#chk li{padding:7px 0;border-bottom:1px solid var(--line)}#chk b{margin-right:8px}.e b{color:var(--red)}.w b{color:var(--amb)}.o b{color:var(--ok)}#msg{min-height:24px;margin-top:10px}</style>
 <section><h2 data-vi="4. Kiểm tra và tải xuống">4. 檢查與下載</h2><ul id="chk"></ul>
 <div class="row"><button class="main" id="dlP" data-vi="Tải PCL">下載 PCL</button><button class="main" id="dlD" data-vi="Tải bộ khai báo">下載報關檔</button><button data-hand data-vi="Lưu file bàn giao cho người tiếp theo">存交接檔給下一位</button></div>
-<p class="mut" style="margin-top:10px" data-vi="File bàn giao được khóa bằng mật khẩu. Hãy báo mật khẩu qua điện thoại hoặc trực tiếp, không gửi chung với file. Máy dùng chung: làm xong bấm “Làm đơn mới” rồi đóng trang. ">交接檔有密碼保護。密碼用電話或當面講，不要和檔案傳在同一個對話。共用電腦做完請按「清空做下一單」，再關掉網頁。</p><div id="msg" role="status"></div></section>
+<p class="mut" style="margin-top:10px" data-vi="Đang thử nghiệm: file bàn giao chưa có mật khẩu, ai có file cũng xem được đơn giá, đừng gửi ra ngoài. Máy dùng chung: làm xong bấm “Làm đơn mới” rồi đóng trang.">測試期間：交接檔沒有密碼，拿到檔案的人都看得到單價，先不要傳給外面的人。共用電腦做完請按「清空做下一單」，再關掉網頁。</p><div id="msg" role="status"></div></section>
 </main>
 <!--LIBS-->
 <script src="vendor/jszip.min.js"></script>
@@ -118,7 +118,8 @@ import {snapshot,diffSnap} from './src/snapshot.js';
 import {applyPrices,priceRows,priceText,readPrices} from './src/prices.js';
 import {palletRows,adoptPI,canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
-const VERSION='1.7';
+const VERSION='1.8';
+const USE_PW=false; // 測試期間交接檔先不加密；正式使用前改成 true
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/,/g,''));return isFinite(n)?n:null};
@@ -561,10 +562,10 @@ function resume(r){
  return[`交接檔，${at} 存的，單價已填 ${g.filter(x=>x.price).length} / ${g.length} 項。還缺什麼請看第 4 區`,`File bàn giao, lưu lúc ${at}, đã điền ${g.filter(x=>x.price).length} / ${g.length} đơn giá. Xem mục 4 để biết còn thiếu gì`]}
 async function handOff(){
  if(draftText!=null){ptMsg=L('文字框的單價還沒讀入，請先按「讀入單價」再存交接檔。','Giá trong ô văn bản chưa được đọc, hãy bấm "Đọc giá từ văn bản" trước.');drawPrice();$('ptd').open=true;$('pmsg').scrollIntoView({block:'center'});return}
- const v=await ask({title:L('存交接檔','Lưu file bàn giao'),note:L('先記下密碼，用電話或當面告訴下一位，不要和檔案傳在一起。忘記就打不開了。','Hãy ghi lại mật khẩu và báo cho người tiếp theo qua điện thoại hoặc trực tiếp, không gửi chung với file. Quên thì không mở được.'),fields:[['pw',L('密碼（可以自己改，至少 8 個字）','Mật khẩu (có thể đổi, ít nhất 8 ký tự)'),savedPw()||newPassword()]],extra:keepBox(!!savedPw()),ok:L('存檔','Lưu'),check:v=>v.pw.replace(/[\s-]/g,'').length<8?L('密碼至少 8 個字。','Mật khẩu ít nhất 8 ký tự.'):''});if(!v)return;
+ const v=!USE_PW?{}:await ask({title:L('存交接檔','Lưu file bàn giao'),note:L('先記下密碼，用電話或當面告訴下一位，不要和檔案傳在一起。忘記就打不開了。','Hãy ghi lại mật khẩu và báo cho người tiếp theo qua điện thoại hoặc trực tiếp, không gửi chung với file. Quên thì không mở được.'),fields:[['pw',L('密碼（可以自己改，至少 8 個字）','Mật khẩu (có thể đổi, ít nhất 8 ký tự)'),savedPw()||newPassword()]],extra:keepBox(!!savedPw()),ok:L('存檔','Lưu'),check:v=>v.pw.replace(/[\s-]/g,'').length<8?L('密碼至少 8 個字。','Mật khẩu ít nhất 8 ký tự.'):''});if(!v)return;
  if(v.keep)put(PW,v.pw.trim());
  const d=new Date(),z=x=>String(x).padStart(2,'0');
- save(`${short()} 交接 ${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`,new Blob([await lock(JSON.stringify(packOrder(S,prof(),VERSION,d)),v.pw)],{type:'application/json'}))}
+ save(`${short()} 交接 ${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`,new Blob([USE_PW?await lock(JSON.stringify(packOrder(S,prof(),VERSION,d)),v.pw):JSON.stringify(packOrder(S,prof(),VERSION,d))],{type:'application/json'}))}
 
 async function take(list){
  const json=list.filter(f=>/\.json$/i.test(f.name));list=list.filter(f=>!json.includes(f));
