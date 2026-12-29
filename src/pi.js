@@ -1,5 +1,6 @@
 import { txt, num, round } from './cell.js';
 import { parseDescription } from './partno.js';
+import { sayAmount } from './say.js';
 
 const UNIT = { M:'M', MTR:'M', MTRS:'M', Y:'Y', YD:'Y', YDS:'Y', PC:'PC', PCS:'PC' };
 const MONTH = 'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC';
@@ -18,6 +19,7 @@ function readHeader(rows, end) {
     if (/^P\/I\s*NO/i.test(s)) h.pino = right();
     else if (/^P\/O\s*NO/i.test(s)) h.po = right();
     else if (/^MESSERS/i.test(s)) { h.buyer = right(); h.a1 = txt(rows[r + 1]?.[c + 1]); h.a2 = txt(rows[r + 2]?.[c + 1]); }
+    else if (/^DELIVER TO/i.test(s)) h.to = right();
     else if (/^PAYMENT/i.test(s)) h.pay = right();
     else if (/^DELIVERY/i.test(s)) {
       const m = /([A-Z]{3})[A-Z]*\.?\s*(\d{1,2})\w*,?\s*(\d{4})/i.exec(right()), i = m ? MONTH.indexOf(m[1].toUpperCase()) : -1;
@@ -31,12 +33,13 @@ function readSheet(rows) {
   const start = rows.findIndex(r => r && columns(r));
   if (start < 0) return null;
   const col = columns(rows[start]), items = [], odd = [], weighed = [];
-  let heading = '', brandHead = '', sec = '', stated = null;
+  let heading = '', brandHead = '', sec = '', stated = null, grand = null;
   for (const R of rows.slice(start + 1)) {
     if (!R) continue;
     const desc = txt(R[col.desc]), qty = num(R[col.qty]);
     if (/^SAY TOTAL|^REMARK|^U\.?S\.? DOLLARS/i.test(desc)) break;
     if (R.some(v => /^(SUB-?|GRAND )?TOTAL/i.test(txt(v)))) {
+      if (col.amount >= 0) grand = num(R[col.amount]) ?? grand;
       if (!stated && qty != null) stated = { qty, ctn: col.ctn < 0 ? null : num(R[col.ctn]), amount: col.amount < 0 ? null : num(R[col.amount]) };
       continue;
     }
@@ -56,7 +59,8 @@ function readSheet(rows) {
     });
   }
   if (items.length) odd.push(...weighed); // 整張都是 KG 才是合計表；混在品項裡的要報出來
-  return items.length || odd.length ? { header: readHeader(rows, start), items, odd, stated } : null;
+  const said = sayAmount(rows.slice(start + 1).flatMap(R => R ?? []).map(txt).find(v => /^\(?SAY TOTAL.*DOLLARS/i.test(v)));
+  return items.length || odd.length ? { said, grand, header: readHeader(rows, start), items, odd, stated } : null;
 }
 
 const same = i => JSON.stringify([i.desc, i.colorCode, i.qty, i.unit, i.price]);
@@ -80,6 +84,7 @@ export function readPI(sheets) {
     piNos: list('pino'), items, totals: { qty, ctn: round(ctn), amount: round(amount) },
     unknown: [...used.flatMap(s => s.odd), ...items.filter(i => i.spec.kind !== 'processed' && (i.spec.mm == null || !i.spec.face)).map(i => i.desc)],
     header: used[0] ? { ...used[0].header, pino: list('pino').join(', '), po: list('po').join(', ') } : null,
+    sayBad: used.filter(s => s.said != null && s.grand != null && Math.abs(s.said - s.grand) > .015).map(s => ({ said: s.said, total: round(s.grand, 2) })),
     stated: { qty: sum('qty'), ctn: sum('ctn'), amount: sum('amount') },
   };
 }

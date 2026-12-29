@@ -37,7 +37,7 @@ export const forBuild = items => items.filter(buildable).map((i, ord) => ({
 /* ---------- 手動新增的品項（加工品、加工帶） ---------- */
 export const manualRow = (x, piDesc = x.desc) => ({
   manual: true, piDesc, brand:'', mat:'NY', sec:'X', from:'', start:null, gap:'', off:false, ctn: x.ctn, nw: x.nw, gw: x.gw,
-  items: [{ w:'', f:'', desc: x.desc, partNo: x.partNo, cus: x.cus, code: x.code, color: x.color, m: x.qty, unit: x.unit, price: x.price, head:'PROCESSED ITEMS', ord:null }],
+  items: [{ w:'', f:'', desc: x.desc, partNo: x.partNo, cus: x.cus, code: x.code, color: x.color, m: x.qty, unit: x.unit, price: x.price, head: x.head || 'PROCESSED ITEMS', ord:null }],
 });
 
 export const place = (rows, manual) => [...rows.filter(w => !w.from), ...manual, ...rows.filter(w => w.from)];
@@ -48,10 +48,13 @@ function claim(names, rows) {
   return names.map(n => { const i = left.findIndex(w => name(w.piDesc) === name(n)); return i < 0 ? null : left.splice(i, 1)[0]; });
 }
 
+// 快速帶不是加工品，標題用 PI 上的（去掉括號裡的包裝說明）
+const quickHead = i => /QUICK\s*LOOP/i.test(i.desc) ? i.heading.replace(/\s*\(.*$/, '') : '';
+
 // PI 上的加工品還沒有對應手動列的，先帶一列出來，重量和料號由同事填
 export function missingManual(raw, rows) {
   const items = raw.filter(i => i.spec.kind === 'processed'), got = claim(items.map(i => i.desc), rows);
-  return items.filter((_, k) => !got[k]).map(i => manualRow({ desc:i.desc, partNo:'', cus:'', code:i.colorCode, color:i.colorName, qty:i.qty, unit:i.unit, ctn:i.ctn, nw:null, gw:null, price:i.price }));
+  return items.filter((_, k) => !got[k]).map(i => manualRow({ desc:i.desc, partNo:'', cus:'', code:i.colorCode, color:i.colorName, qty:i.qty, unit:i.unit, ctn:i.ctn, nw:null, gw:null, price:i.price, head: quickHead(i) }));
 }
 
 export function unresolved(odd, rows) {
@@ -66,4 +69,28 @@ export function withManual(raw, rows) {
     ...raw.map(i => { const w = got[hard.indexOf(i)]; return w ? { ...i, partNo: w.items[0].partNo } : i; }),
     ...rows.filter(w => w.manual && !used.has(w)).map(w => { const i = w.items[0]; return { desc:i.desc, heading:'', spec:{ mm:null, face:null, kind:'processed', tn:false }, colorCode:i.code, colorName:i.color, custCode:'', qty:i.m, unit:i.unit, ctn:w.ctn, price:i.price, from:'', partNo:i.partNo, manual:true }; }),
   ];
+}
+
+/* ---------- 棧板格式的 PCL ---------- */
+export function palletRows(pcl) {
+  let next = 1;
+  return pcl.items.map(i => {
+    const w = { ...manualRow({ ...i, partNo:'', cus:'', qty:i.m, price:null }), plt: true, start: i.from === next ? null : i.from };
+    next = i.to + 1;
+    return w;
+  });
+}
+
+// PCL 的列對回 PI：同寬度、同色號才算。回傳 PI 有、PCL 沒有的品項
+export function adoptPI(rows, raw) {
+  const mm = s => +(/(\d+(?:\.\d+)?)\s*MM/i.exec(s)?.[1] ?? NaN), left = [...raw];
+  for (const w of rows) {
+    if (!w.plt) continue;
+    const i = w.items[0], k = left.findIndex(p => mm(p.desc) === mm(i.desc) && name(p.colorCode) === name(i.code) && p.unit === i.unit);
+    if (k < 0) continue;
+    const [p] = left.splice(k, 1);
+    if (name(p.desc) === name(i.desc)) i.desc = p.desc;
+    w.piDesc = p.desc; i.piPrice = p.price || null; i.price ??= i.piPrice;
+  }
+  return left;
 }

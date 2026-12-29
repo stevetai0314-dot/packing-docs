@@ -107,6 +107,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <!--/LIBS-->
 <script type="module">
 import {readBook as readAny} from './src/readbook.js';
+import {readPalletPCL} from './src/pcl-pallet.js';
 import {readPI} from './src/pi.js';
 import {readQuerySheet,readQueryText,qtyOf} from './src/query.js';
 import {typed} from './src/cell.js';
@@ -115,9 +116,9 @@ import {lock,unlock,isLocked,newPassword} from './src/lock.js';
 import {numbered as numberRows,setShort} from './src/numbering.js';
 import {snapshot,diffSnap} from './src/snapshot.js';
 import {applyPrices,priceRows,priceText,readPrices} from './src/prices.js';
-import {canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
+import {palletRows,adoptPI,canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
-const VERSION='1.6';
+const VERSION='1.7';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
 const num=v=>{if(v===''||v==null)return null;const n=Number(String(v).replace(/,/g,''));return isFinite(n)?n:null};
@@ -131,7 +132,7 @@ const BLANK={pclCust:'',pclTo:'',pclMemo:'',maker:'',mr:25,rep:'',pos:'',pay:'',
 const get=(k)=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let profs={...structuredClone(DEFAULTS),...(get('pcl.profiles')||{})};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const fresh=()=>({cust:'',pi:null,query:null,ack:[],prices:{},confirm:null,check:null,pclOdd:[],rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:''}});
+const fresh=()=>({cust:'',pi:null,query:null,ack:[],prices:{},confirm:null,check:null,pclOdd:[],pclBad:[],plt:false,rows:[],src:'',pclPo:'',files:[],ship:{pino:'',po:'',buyer:'',a1:'',a2:'',cdate:today(),idate:today(),vessel:'',etd:'',pclno:'',pdate:'',rev:'',to:'',to1:'',pallet:'',mark:''}});
 let S=fresh(),hist=[];
 const prof=()=>profs[S.cust]||BLANK;
 const saveProf=()=>put('pcl.profiles',profs);
@@ -167,7 +168,7 @@ const ITEM=/^([\d.]+)\s*mm\s*(HOOK|LOOP)\b/i;
 
 function takePI(sheets){ // 讀檔在 src/pi.js；這裡只轉成裝箱表要的格式
  const r=readPI(sheets);if(!r.items.length)return null;
- return{...r.header,items:forBuild(r.items),raw:r.items,odd:r.unknown,totals:r.totals,ctns:r.stated.ctn,m:r.stated.qty,amt:r.stated.amount};
+ return{...r.header,items:forBuild(r.items),raw:r.items,odd:r.unknown,sayBad:r.sayBad,totals:r.totals,ctns:r.stated.ctn,m:r.stated.qty,amt:r.stated.amount};
 }
 // 舊的讀法從 1 起算、不含隱藏工作表；.xls 用新的讀檔再轉成同樣形狀
 const from1=sh=>sh.filter(s=>!s.hidden).map(s=>({name:s.name,rows:[,...s.rows.map(r=>r&&[,...r])]}));
@@ -222,7 +223,8 @@ function match(){ // PCL 列對回 PI 單價
 }
 const numbered=()=>numberRows(S.rows);
 const live=()=>numbered().filter(w=>!w.off);
-function totals(ws=live()){const t={m:0,ctn:0,nw:0,gw:0,amt:0},q={};for(const w of ws){t.ctn+=w.ctn||0;t.nw+=(w.ctn||0)*(w.nw||0);t.gw+=(w.ctn||0)*(w.gw||0);for(const i of w.items){if(i.unit==='M')t.m+=i.m||0;q[i.unit]=(q[i.unit]||0)+(i.m||0);t.amt+=(i.m||0)*(i.price||0)}}for(const k in t)t[k]=r6(t[k]);t.units=['M','Y','PC'].filter(u=>q[u]).map(u=>[u,r6(q[u])]);if(!t.units.length)t.units=[['M',0]];return t}
+const palletKg=()=>S.plt?typed(S.ship.pallet)||0:0; // 毛重含棧板，照業務 PCL 的合計
+function totals(ws=live()){const t={m:0,ctn:0,nw:0,gw:0,amt:0},q={};for(const w of ws){t.ctn+=w.ctn||0;t.nw+=(w.ctn||0)*(w.nw||0);t.gw+=(w.ctn||0)*(w.gw||0);for(const i of w.items){if(i.unit==='M')t.m+=i.m||0;q[i.unit]=(q[i.unit]||0)+(i.m||0);t.amt+=(i.m||0)*(i.price||0)}}t.pallet=palletKg();t.gw+=t.pallet;for(const k in t)t[k]=r6(t[k]);t.units=['M','Y','PC'].filter(u=>q[u]).map(u=>[u,r6(q[u])]);if(!t.units.length)t.units=[['M',0]];return t}
 function ranges(ws=live()){const o=[];for(const w of ws){if(w.e==null)continue;const l=o.at(-1);if(l&&l[1]+1===w.s)l[1]=w.e;else o.push([w.s,w.e])}return o.map(r=>r[0]===r[1]?r[0]:r.join('-')).join(', ')}
 const headOf=(w,i)=>i.head||`100% ${w.mat==='NY'?'NYLON':w.mat} HOOK & LOOP FASTENING TAPE "${w.brand}"`;
 const lines=()=>live().flatMap((w,a)=>w.items.map(i=>({...i,manual:w.manual,sec:w.sec,brand:w.brand,mat:w.mat,h:headOf(w,i),o:i.ord??1e4+a}))).sort((a,b)=>a.o-b.o);
@@ -274,13 +276,21 @@ function checks(){
   if(p.amt!=null&&Math.abs(p.amt-pa)>.01&&Math.abs(p.amt-t.amt)>.01)E(`PI 自己的合計（${fmt(p.amt,2)}）和逐項加總（${fmt(pa,2)}）不同。`,`Tổng trên PI (${fmt(p.amt,2)}) khác tổng từng dòng (${fmt(pa,2)}).`);
   if(p.pay&&prof().pay&&p.pay.toUpperCase()!==prof().pay.toUpperCase())W(`付款條件不同：PI 寫「${p.pay}」，合約會寫「${prof().pay}」。`,`Điều kiện thanh toán khác nhau: PI "${p.pay}", hợp đồng "${prof().pay}".`);
  }
+ if(p?.sayBad?.length)W('PI 的英文大寫金額和總額不同，請業務改 PI：'+p.sayBad.map(x=>`大寫 ${fmt(x.said,2)}，總額 ${fmt(x.total,2)}`).join('；'),'Số tiền bằng chữ trên PI khác tổng, nhờ kinh doanh sửa PI: '+p.sayBad.map(x=>`${fmt(x.said,2)} / ${fmt(x.total,2)}`).join('; '));
+ if(S.plt){const B={no:['箱號和箱數','Số hiệu và số thùng'],pkg:['每箱米數 × 箱數和總數','Mét/thùng × số thùng và tổng'],m:['米數合計','Tổng mét'],ctn:['箱數合計','Tổng thùng'],nw:['淨重合計','Tổng N.W.'],gw:['毛重合計（含棧板）','Tổng G.W. (gồm pallet)'],pallet:['棧板重量','Trọng lượng pallet']};
+  if(S.pclBad.length)E('PCL 自己的數字對不上，請業務改好再放一次：'+S.pclBad.map(b=>`${b.desc} ${B[b.id][0]} ${b.mine??'-'} / ${b.stated??'-'}`.trim()).join('；'),'Số liệu trên PCL không khớp, nhờ kinh doanh sửa rồi thả lại: '+S.pclBad.map(b=>`${b.desc} ${B[b.id][1]} ${b.mine??'-'} / ${b.stated??'-'}`.trim()).join('; '));
+  if(S.ship.pallet&&typed(S.ship.pallet)==null)E('棧板總重不是數字。','Trọng lượng pallet không phải số.');
+  else if(palletKg())O(`毛重 ${fmt(t.gw,2)} KG，已含棧板 ${fmt(palletKg(),2)} KG。`,`G.W. ${fmt(t.gw,2)} KG, đã gồm pallet ${fmt(palletKg(),2)} KG.`);
+  if(p){const no=adoptPI(structuredClone(S.rows),p.raw);if(no.length)W('PI 有、PCL 沒有，這次不出：'+no.map(i=>`${i.desc} ${i.colorCode}`).join('、'),'Có trong PI, không có trong PCL, lần này không xuất: '+no.map(i=>`${i.desc} ${i.colorCode}`).join(', '))}
+  const ad=[!S.ship.a1&&L('買方地址','Địa chỉ bên mua'),S.ship.to&&!S.ship.to1&&L('收貨方地址','Địa chỉ người nhận hàng')].filter(Boolean);if(ad.length)W('PI 沒寫，文件上會空白：'+ad.join('、'),'PI không ghi, chứng từ sẽ để trống: '+ad.join(', '));
+  W('這是棧板格式的 PCL，請用業務那份，這裡只產生報關檔。','PCL dạng pallet: hãy dùng bản của kinh doanh, ở đây chỉ tạo bộ khai báo.')}
  const po=odds()[1];if(po.length)E('PCL 有看不懂的品項，請用第 2 區「新增加工品、加工帶」補上，品名照 PCL 寫：'+po.join('；'),'PCL có dòng không đọc được, hãy thêm ở mục 2 với đúng tên trên PCL: '+po.join('; '));
- const nl=ws.filter(w=>w.manual&&!w.items[0].cus);if(nl.length)W('加工品沒有填報關料號，發票上會空白：'+nl.map(nm).join('、'),'Hàng gia công chưa có mã khai báo, hóa đơn sẽ để trống: '+nl.map(nm).join(', '));
+ const nl=ws.filter(w=>w.manual&&!w.items[0].cus);if(nl.length)W('沒有填報關料號，發票上會空白：'+nl.map(nm).join('、'),'Chưa có mã khai báo, hóa đơn sẽ để trống: '+nl.map(nm).join(', '));
  const sh0=ws.filter(w=>w.short);if(sh0.length)W('短出：'+sh0.map(w=>`${shortText(w)}（C/NO ${w.shortGap?.join('~')??'-'}）`).join('、'),'Xuất thiếu: '+sh0.map(w=>`${shortText(w)} (C/NO ${w.shortGap?.join('~')??'-'})`).join(', '));
  const cs=confirmState();if(cs.state!=='ok')E(cs.state==='none'?'業務還沒確認數量和單價。':'業務確認後，數量或單價有改過，要請業務重新確認。',cs.state==='none'?'Kinh doanh chưa xác nhận số lượng và đơn giá.':'Số lượng hoặc đơn giá đã đổi sau khi xác nhận, cần kinh doanh xác nhận lại.');
  const ck=checkState();if(ck?.wrongPo)E(`對照用的文件是 ${S.check.po}，這一單是 ${S.ship.po}。`,`Chứng từ đối chiếu là ${S.check.po}, đơn này là ${S.ship.po}.`);else if(ck?.list.length)E(`和業務最後的文件有 ${ck.list.length} 項不一致。`,`Có ${ck.list.length} mục không khớp với chứng từ cuối cùng của kinh doanh.`);
  const np=ws.flatMap(w=>w.items.filter(i=>!i.price).map(i=>itemName(i)+' '+i.code));if(np.length)E(`有 ${np.length} 項沒有單價，請業務在「業務填單價」填：`+np.slice(0,5).join('、')+(np.length>5?' …':''),`Còn ${np.length} mục chưa có đơn giá, nhờ kinh doanh điền: `+np.slice(0,5).join(', ')+(np.length>5?' …':''));
- const pd=p?priceRows(S.rows).filter(g=>!g.manual&&g.piPrice!=null&&g.price!==g.piPrice):[];if(pd.length)W('單價和 PI 不同：'+pd.map(g=>`${g.name} ${g.color} ${g.piPrice} → ${g.price}`).join('、'),'Đơn giá khác PI: '+pd.map(g=>`${g.name} ${g.color} ${g.piPrice} → ${g.price}`).join(', '));
+ const pd=p?priceRows(S.rows).filter(g=>g.piPrice!=null&&g.price!==g.piPrice):[];if(pd.length)W('單價和 PI 不同：'+pd.map(g=>`${g.name} ${g.color} ${g.piPrice} → ${g.price}`).join('、'),'Đơn giá khác PI: '+pd.map(g=>`${g.name} ${g.color} ${g.piPrice} → ${g.price}`).join(', '));
  const nu=ws.filter(w=>!w.manual).flatMap(w=>w.items.filter(i=>i.unit!=='M').map(()=>nm(w)));if(nu.length)E('單位不是 M，本工具只處理米：'+nu.join('、'),'Đơn vị không phải M: '+nu.join(', '));
  const nk=ws.filter(w=>!w.nw||!w.gw);if(nk.length)E('缺淨重或毛重：'+nk.map(nm).join('、'),'Thiếu N.W. hoặc G.W.: '+nk.map(nm).join(', '));
  const gl=ws.filter(w=>w.nw&&w.gw&&w.gw<=w.nw);if(gl.length)E('毛重沒有大於淨重：'+gl.map(nm).join('、'),'G.W. không lớn hơn N.W.: '+gl.map(nm).join(', '));
@@ -381,7 +391,7 @@ async function makeDec(){
  X('','This contract agreement shall effect upon valid signature by various parties. This contract');X(' is made in 04 copies. Each party keeps 02 copies and effect upon valid signatures.');P('E'+r,'For the Buyer',B);X('For the Seller','',B);r+=3;P('E'+r,name,B);P('A'+r,'LOVETEX INDUSTRIAL VIETNAM CO. LTD.',B);
  page(ws,`A1:H${r+1}`,'19:20',ft)}
  /* 發票 */
- const top=[['The Seller :','LOVETEX INDUSTRIAL VIET NAM CO., LTD'],['','NO. 212, ROAD 4, AMATA IP, LONG BINH WARD'],['','DONG NAI CITY, VIET NAM'],['The Buyer :',name],['',h.a1],['',h.a2],['Notify Party:',name],['',h.a1],['',h.a2],['Vessel / Voyage :',h.vessel],['Estimated Sailing :',dA(h.etd)],['From :',p.load],['To     :',p.pod],['Destination :',p.dest]];
+ const top=[['The Seller :','LOVETEX INDUSTRIAL VIET NAM CO., LTD'],['','NO. 212, ROAD 4, AMATA IP, LONG BINH WARD'],['','DONG NAI CITY, VIET NAM'],['The Buyer :',name],['',h.a1],['',h.a2],['Notify Party:',name],...(h.to?[['Consignee :',h.to],['',h.to1]]:[['',h.a1],['',h.a2]]),['Vessel / Voyage :',h.vessel],['Estimated Sailing :',dA(h.etd)],['From :',p.load],['To     :',p.pod],['Destination :',p.dest]];
  let sayRow;
  {const ws=wb.addWorksheet('I '),P=pen(ws,TN,11);widths(ws,[18.1,4,12,18.6,2,11.6,18,14,4.1,16]);
  ws.getRow(1).height=30;P('A1','COMMERCIAL INVOICE',{b:true,s:20,h:'center'});for(const c of'ABCDEFGHIJ')ws.getCell(c+1).border=bd('TB'+(c==='A'?'L':c==='J'?'R':''));ws.mergeCells('A1:J1');
@@ -393,7 +403,7 @@ async function makeDec(){
  for(const b of blocks){if(b.t){sub(b.t);continue}const l=b.l;row();P('A'+r,l.m,{n:'#,##0',h:'right',bx:'L'});P('B'+r,l.unit);P('C'+r,lm(l)||null,{bx:'LR'});P('D'+r,itemName(l),{bx:'L'});if(l.manual){ws.mergeCells(`D${r}:E${r}`);fit(ws,'C'+r,'F'+r,'G'+r);tall(ws,'D'+r,20.6)}(by[l.unit]??=[]).push('A'+r);P('F'+r,l.code);P('G'+r,l.color||null,{bx:'R'});P('H'+r,l.price,{n:'#,##0.000000',h:'right'});P('I'+r,'/'+l.unit,{bx:'R'});P('J'+r,F(`H${r}*A${r}`,l.m*l.price),{n:'#,##0.00',h:'right',bx:'LR'});r++}
  const ft=r;row();r++;const B={b:true};for(const c of'ABCDEFGHIJ')P(c+r,null,{bx:'TB'+(c==='A'?'L':/[BGJ]/.test(c)?'R':c==='C'?'LR':'')});P('A'+r,F(more.length?by[u0].join('+'):`SUM(A${f}:A${r-1})`,q0),{...B,n:'#,##0',h:'right',bx:'LTB'});P('B'+r,u0,{...B,bx:'RTB'});P('J'+r,F(`SUM(J${f}:J${r-1})`,t.amt),{...B,n:'#,##0.00',h:'right',bx:'LRTB'});ws.getRow(r).height=25.5;r++;for(const[u,q]of more){for(const c of'CDEFGHIJ')P(c+r,null,{bx:'TB'+(/[GJ]/.test(c)?'R':c==='C'?'LR':'')});P('A'+r,F(by[u].join('+'),q),{...B,n:'#,##0',h:'right',bx:'LTB'});P('B'+r,u,{...B,bx:'RTB'});ws.getRow(r).height=20.25;r++}
  P('A'+r,`SAY TOTAL : ${money(t.amt)}`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:J${r+1}`);ws.getRow(r).height=17;ws.getRow(r+1).height=17;r+=3;
- P('A'+r,'SHIPPING MARK',{b:true,s:12});P('J'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('J'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:J${r+6}`,'17:17',ft)}
+ P('A'+r,'SHIPPING MARK',{b:true,s:12});P('J'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),h.mark||p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('J'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:J${r+6}`,'17:17',ft)}
  /* 裝箱單 */
  {const ws=wb.addWorksheet('P(MET.)'),P=pen(ws,TN,11);widths(ws,[15,26.6,14,8,10,5,11,5,8,8,15]);
  P('A1','PACKING LIST',{b:true,s:20,h:'center'});ws.mergeCells('A1:K1');ws.getRow(1).height=30;
@@ -407,9 +417,10 @@ async function makeDec(){
   const m=w.items.reduce((a,i)=>a+i.m,0),q=r+1,R={h:'right'};rs.push(r);glue(ws,r);
   row();P('A'+r,`${w.s} - ${w.e}`,{h:'center',bx:'LR'});P('B'+r,nameOf(w,1));P('C'+r,col(w.items[0]),{bx:'R'});P('D'+r,w.ctn,{h:'center',n:'#,##0',bx:'LR'});P('E'+r,m,{...R,n:'#,##0',bx:'L'});const un=w.items[0].unit;P('F'+r,un,{bx:'R'});if(w.manual){fit(ws,'C'+r,'E'+r);tall(ws,'B'+r,26.6)}(by[un]??=[]).push('E'+r);P('G'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'L'});P('H'+r,'KG',{bx:'R'});P('I'+r,F(`D${r}*I${q}`,r6(w.ctn*w.nw)),{...R,n:'#,##0.00',bx:'LR'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(`D${r}*K${q}`,r6(w.ctn*w.gw)),{...R,n:'#,##0.00',bx:'LR'});r++;
   row();const at='"(@"#,##0.00")"';P('E'+r,F(`E${r-1}/D${r-1}`,r6(m/w.ctn)),{...R,n:'"(@"#,##0")"',bx:'LR'});ws.mergeCells(`E${r}:F${r}`);P('G'+r,F(`I${r}`,w.nw),{...R,n:at,bx:'LR'});ws.mergeCells(`G${r}:H${r}`);P('I'+r,w.nw,{...R,n:at,bx:'LR'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,w.gw,{...R,n:at,bx:'LR'});r++}
+ let pr='';if(t.pallet){row();P('B'+r,'PALLET');P('K'+r,t.pallet,{h:'right',n:'#,##0.00',bx:'LR'});pr='+K'+r;r++}
  const ft=r,sum=c=>rs.map(x=>c+x).join('+'),B={b:true,h:'right',n:'#,##0.00'};
- P('A'+r,`TOTAL : ${words(t.ctn).replace(/-/g,' ')} (${t.ctn}) CARTONS ONLY.`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:D${r}`);P('E'+r,F(by[u0]?.join('+')||'0',q0),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u0,{b:true,bx:'RTB'});P('G'+r,F(sum('G'),t.nw),{...B,bx:'LTB'});P('H'+r,'KG',{b:true,bx:'RTB'});P('I'+r,F(sum('I'),t.nw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});P('J'+r,null,{bx:'RTB'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(sum('K'),t.gw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});ws.getRow(r).height=34;for(const[u,q]of more){r++;P('E'+r,F(by[u].join('+'),q),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u,{b:true,bx:'RTB'});ws.getRow(r).height=20.25}ws.getColumn(7).width=12;r+=2;
- P('A'+r,'SHIPPING MARK',{b:true,s:12});P('K'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('K'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:K${r+6}`,'18:18',ft)}
+ P('A'+r,`TOTAL : ${words(t.ctn).replace(/-/g,' ')} (${t.ctn}) CARTONS ONLY.`,{b:true,s:12,h:'center',wrap:true,bx:'LRTB'});ws.mergeCells(`A${r}:D${r}`);P('E'+r,F(by[u0]?.join('+')||'0',q0),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u0,{b:true,bx:'RTB'});P('G'+r,F(sum('G'),t.nw),{...B,bx:'LTB'});P('H'+r,'KG',{b:true,bx:'RTB'});P('I'+r,F(sum('I'),t.nw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});P('J'+r,null,{bx:'RTB'});ws.mergeCells(`I${r}:J${r}`);P('K'+r,F(sum('K')+pr,t.gw),{...B,n:'#,##0.00" KGS"',bx:'LRTB'});ws.getRow(r).height=34;for(const[u,q]of more){r++;P('E'+r,F(by[u].join('+'),q),{...B,n:'#,##0',bx:'LTB'});P('F'+r,u,{b:true,bx:'RTB'});ws.getRow(r).height=20.25}ws.getColumn(7).width=12;r+=2;
+ P('A'+r,'SHIPPING MARK',{b:true,s:12});P('K'+r,'LOVETEX INDUSTRIAL VIET NAM CO., LTD',{b:true,s:12,h:'right'});P('A'+(r+1),h.mark||p.mark,{s:12});P('A'+(r+2),mk,{s:12});P('A'+(r+3),'MADE IN VIETNAM ',{s:12});P('K'+(r+5),p.signer,{b:true,s:12,h:'right'});page(ws,`A1:K${r+6}`,'18:18',ft)}
  /* 合併：同料號同單價 */
  {const ws=wb.addWorksheet('GOP'),P=pen(ws,TN,11);widths(ws,[34,14,12,5,12,5,14]);'STK,MÃ HÀNG,SỐ MÉT,,ĐƠN GIÁ,,TRỊ GIÁ'.split(',').forEach((x,i)=>P('ABCDEFG'[i]+1,x||null,{b:true,bx:'B'}));
  const g=new Map();ls.forEach((l,i)=>{const k=[lm(l)||itemName(l),l.unit,l.price].join('|');const o=g.get(k)||{c:lm(l)||itemName(l),u:l.unit,n:[],m:0,p:l.price};o.n.push(i+1);o.m+=l.m;g.set(k,o)});
@@ -421,6 +432,7 @@ async function makeDec(){
 /* ---------- 畫面 ---------- */
 const inp=(id,v,bad,label)=>`<input id="${id}" value="${esc(v??'')}" inputmode="decimal" aria-label="${esc(label)}"${bad?' class="bad"':''}>`;
 const SHIP=[['pino','PI No.'],['po','PO No.'],['buyer','買方','Bên mua'],['a1','買方地址 1','Địa chỉ 1'],['a2','買方地址 2','Địa chỉ 2'],['cdate','合約日期','Ngày hợp đồng','date'],['idate','發票日期','Ngày hóa đơn','date'],['vessel','船名航次','Tàu / chuyến'],['etd','預計開船日','Ngày tàu chạy (ETD)','date'],['pclno','PCL 查詢單號','Số tra cứu trên PCL'],['pdate','PCL 預計出貨日','Ngày dự kiến xuất (PCL)'],['rev','PCL 修改註記（例：11.12 REVISE）','Ghi chú sửa PCL']];
+const SHIP2=[['to','收貨方','Người nhận hàng'],['to1','收貨方地址','Địa chỉ người nhận hàng'],['mark','嘜頭（照 PCL）','Shipping mark (theo PCL)'],['pallet','棧板總重 KG','Tổng trọng lượng pallet KG']];
 const PROF=[['rep','買方代表人','Đại diện bên mua'],['pos','買方職稱','Chức vụ bên mua'],['pay','合約付款條件','Thanh toán (hợp đồng)'],['months','合約有效月數','Số tháng hiệu lực'],['deliv','合約交貨條件','Điều kiện giao hàng'],['term','發票價格條件','Điều kiện giá (hóa đơn)'],['load','裝貨港','Cảng xếp'],['pod','卸貨港','Cảng dỡ'],['dest','目的地','Nơi đến'],['mark','嘜頭','Shipping mark'],['signer','我方簽署人','Người ký bên bán'],['signerPos','我方職稱','Chức vụ người ký'],['pclCust','PCL 客戶名稱','Tên khách trên PCL'],['pclTo','PCL 收件人','Người nhận PCL'],['pclMemo','PCL 提醒','Lưu ý trên PCL'],['maker','PCL 製單人','Người lập PCL'],['mr','每捲米數 M/R','Mét / cuộn (M/R)'],['remarks','PCL 備註','Ghi chú cuối PCL','area'],['img','PCL 嘜頭照片（換圖）','Ảnh shipping mark','img']];
 function render(){
  document.documentElement.lang=lang==='zh'?'zh-Hant':'vi';
@@ -429,7 +441,7 @@ function render(){
  $('files').innerHTML=S.files.map(f=>`<li class="${f.ok?'o':'e'}"><b style="color:var(--${f.ok?'ok':'red'})">${f.ok?'✓':'✕'}</b> ${esc(f.n)}：${esc(L(...f.t))}</li>`).join('');
  const ns=numbered();let h=`<thead><tr>${[L('起始箱號','Từ thùng'),L('到','Đến'),L('品名','Tên hàng'),L('色號','Màu'),L('米數','Mét'),L('箱數','Số thùng'),L('米/箱','Mét/thùng'),L('淨重/箱','N.W./thùng'),L('毛重/箱','G.W./thùng'),L('單價 USD','Đơn giá'),''].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
  let band='';if(blocked()&&ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:14px 6px">${esc(piText()+'. '+L(...BLOCK))}</td></tr>`;if(!ns.length)h+=`<tr><td colspan="11" class="mut" style="padding:28px 6px">${blocked()?esc(piText()+'. '+L(...BLOCK)):L('放入 PI 後，這裡會自動排好每一列的箱號、箱數和重量。','Sau khi thả PI, số thùng và trọng lượng sẽ tự điền ở đây.')}</td></tr>`;
- ns.forEach((w,r)=>{const b=w.brand+w.sec+w.from+w.mat;if(b!==band){band=b;h+=`<tr class="band"><td colspan="11">${w.manual?L('加工品、加工帶','Hàng gia công'):`${esc(w.mat)} ${L({HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec],SEC[w.sec])}，${esc(w.brand)}`}${w.from?`，FROM ${esc(w.from)}`:''}</td></tr>`}
+ ns.forEach((w,r)=>{const b=w.brand+w.sec+w.from+w.mat;if(b!==band){band=b;h+=`<tr class="band"><td colspan="11">${w.manual?w.plt?esc(w.items[0].head||'PCL'):L('加工品、加工帶','Hàng gia công'):`${esc(w.mat)} ${L({HL:'勾毛配裝',H:'勾裝',L:'毛裝'}[w.sec],SEC[w.sec])}，${esc(w.brand)}`}${w.from?`，FROM ${esc(w.from)}`:''}</td></tr>`}
   if(w.skip||w.off)h+=`<tr class="gap"><td colspan="11"><div class="row" style="flex-wrap:nowrap"><span style="white-space:nowrap">${w.off?L('延後','Hoãn')+` ${w.s}~${w.e}`:L('空號','Trống')+` ${w.skip.join('~')}`}</span><input id="gap-${r}" value="${esc(w.gap)}" placeholder="${esc(L('PCL 上要寫的說明，例：C/NO 61~80: 102mm HOOK&LOOP*20 箱 延後','Ghi chú trên PCL'))}" aria-label="${L('空號說明','Ghi chú')}"></div></td></tr>`;
   const ro=x=>w.short?x.replace('<input','<input readonly style="opacity:.6"'):x;
   w.items.forEach((i,k)=>{const lb=nameOf(w,1)+' '+i.code;h+=`<tr class="${w.off?'off':''}">`+(k?'<td></td><td></td>':`<td style="width:86px">${inp('start-'+r,w.s,w.s==null,L('起始箱號','Từ thùng')+' '+lb)}</td><td class="n">${w.e??''}</td>`)+`<td style="${w.manual?'max-width:230px;overflow-wrap:anywhere':'white-space:nowrap'}">${esc(itemName(i))}${i.partNo?`<br><small class="mut">${esc(i.partNo)}</small>`:''}</td><td>${esc(col(i))}</td><td style="width:104px">${ro(inp(`m-${r}-${k}`,i.m,!i.m,L('米數','Mét')+' '+lb))}${i.unit==='M'?'':`<small class="mut">${esc(unit(i.unit))}</small>`}</td>`+(k?'<td></td>':`<td style="width:78px">${ro(inp('ctn-'+r,w.ctn,!w.ctn||w.ctn%1,L('箱數','Số thùng')+' '+lb))}</td>`)+`<td class="n">${w.ctn?fmt(i.m/w.ctn,(i.m/w.ctn)%1?1:0):''}</td>`+(k?'<td></td><td></td>':`<td style="width:80px">${inp('nw-'+r,w.nw,!w.nw,'N.W. '+lb)}</td><td style="width:80px">${inp('gw-'+r,w.gw,!w.gw,'G.W. '+lb)}</td>`)+`<td class="n">${i.price??''}</td><td>${k?'':`<button data-off="${r}">${w.off?L('恢復','Xuất lại'):L('延後','Hoãn')}</button>${w.off?'':` <button data-short="${r}">${w.short?L('短出','Thiếu')+' '+w.short:L('短出','Thiếu')}</button>`}`}${w.manual?` <button data-edit="${r}">${L('修改','Sửa')}</button> <button data-del="${r}">${L('刪除','Xóa')}</button>`:''}</td></tr>`});
@@ -437,14 +449,14 @@ function render(){
  $('pack').innerHTML=h+'</tbody>';
  const t=totals();$('tot').innerHTML=ns.length?[[L('箱數','Số thùng'),fmt(t.ctn)],...t.units.map(([u,q])=>[u==='M'?L('米數','Mét'):L('數量','Số lượng')+' '+unit(u),fmt(q,q%1?1:0)]),[L('淨重 KG','N.W. KG'),fmt(t.nw,2)],[L('毛重 KG','G.W. KG'),fmt(t.gw,2)],[L('金額 USD','Trị giá USD'),fmt(t.amt,2)],[L('箱號','Số hiệu thùng'),esc(ranges())]].map(x=>`<div><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`).join(''):'';
  drawAdd();drawPrice();drawConfirm();drawCheck();
- $('ship').innerHTML=SHIP.map(([k,z,v,ty])=>`<label>${L(z,v||z)}<input id="ship-${k}" type="${ty||'text'}" value="${esc(S.ship[k])}"></label>`).join('');
+ $('ship').innerHTML=[...SHIP,...(S.plt||S.ship.to?SHIP2:[])].map(([k,z,v,ty])=>`<label>${L(z,v||z)}<input id="ship-${k}" type="${ty||'text'}" value="${esc(S.ship[k])}"></label>`).join('');
  const p=prof();$('prof').innerHTML=S.cust?PROF.map(([k,z,v,ty])=>`<label${ty==='area'?' style="grid-column:1/-1"':''}>${L(z,v)}${ty==='area'?`<textarea id="prof-${k}" rows="8">${esc(p[k])}</textarea>`:ty==='img'?`<input id="prof-img" type="file" accept="image/png,image/jpeg">`:`<input id="prof-${k}" value="${esc(p[k])}">`}</label>`).join(''):`<p class="mut">${L('放入 PI 後顯示。','Hiện sau khi thả PI.')}</p>`;
  $('spec').innerHTML=S.cust?`<tr><th>${L('規格','Quy cách')}</th><th>${L('每箱每面米數','Mét/mặt/thùng')}</th><th>N.W.</th><th>G.W.</th></tr>`+Object.entries(p.spec).map(([k,v])=>{const[m,w,s]=k.split('|');return`<tr><td>${esc(m)} ${esc(w)}mm ${SEC[s]}</td>${v.map((x,i)=>`<td><input data-spec="${esc(k)}" data-i="${i}" id="spec-${esc(k)}-${i}" value="${x??''}" aria-label="${esc(k)}"></td>`).join('')}</tr>`}).join(''):'';
  const c=checks(),rank={e:0,w:1,o:2};c.sort((a,b)=>rank[a[0]]-rank[b[0]]);
  const d=diffs();$('diff').innerHTML=drawDiff(d);if(open(d))c.unshift(['e',L(`PI 和查詢單還有 ${open(d)} 項差異沒確認。`,`Còn ${open(d)} khác biệt giữa PI và phiếu chưa xác nhận.`)]);
  $('chk').innerHTML=c.map(([k,x])=>`<li class="${k}"><b>${{e:L('要處理','Phải sửa'),w:L('留意','Lưu ý'),o:L('正確','Đúng')}[k]}</b>${esc(x)}</li>`).join('');
  const bad=numbered().some(w=>!w.off&&(!w.ctn||w.ctn%1||!w.nw||!w.gw||w.s==null));
- document.querySelectorAll('[data-hand]').forEach(b=>b.disabled=!S.rows.length);$('dlP').disabled=blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
+ document.querySelectorAll('[data-hand]').forEach(b=>b.disabled=!S.rows.length);$('dlP').disabled=S.plt||blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
 }
 /* 手動新增品項：表單內容放在 form，畫面重畫也不會不見 */
 const ADD=[['desc','品名（會印在文件上）','Tên hàng (in trên chứng từ)'],['partNo','料號（查詢單上的）','Mã hàng (trên phiếu tra cứu)'],['cus','報關料號','Mã khai báo hải quan'],['code','色號','Mã màu'],['color','顏色','Tên màu'],['qty','數量','Số lượng'],['unit','單位','Đơn vị'],['ctn','箱數','Số thùng'],['nw','淨重/箱 KG','N.W./thùng KG'],['gw','毛重/箱 KG','G.W./thùng KG'],['price','單價 USD','Đơn giá USD']];
@@ -457,11 +469,11 @@ function addRow(){
  const x={...form};for(const k of['desc','partNo','cus','code','color'])x[k]=x[k].trim();for(const k of['qty','ctn','nw','gw','price'])x[k]=typed(form[k],/qty|ctn/.test(k));
  const bad=ADD.filter(([k])=>k==='desc'?!x.desc:/^(qty|ctn)$/.test(k)?!(x[k]>0):/^(nw|gw|price)$/.test(k)&&form[k].trim()&&x[k]==null);
  if(bad.length){$('addmsg').textContent=L('請檢查：','Hãy kiểm tra: ')+bad.map(a=>L(a[1],a[2])).join('、');return}
- mark();if(editing!=null){const o=S.rows[editing];S.rows[editing]={...manualRow(x,o.piDesc),start:o.start,gap:o.gap,off:o.off};if(o.short)setShort(S.rows[editing],o.short,o.front)}else S.rows=place(S.rows.filter(w=>!w.manual),[...S.rows.filter(w=>w.manual),manualRow(x)]);
+ mark();if(editing!=null){const o=S.rows[editing];const was=o.items[0];if(o.plt)x.head=was.head;S.rows[editing]={...manualRow(x,o.piDesc),...(o.plt?{plt:true}:{}),start:o.start,gap:o.gap,off:o.off};if(was.piPrice!=null)S.rows[editing].items[0].piPrice=was.piPrice;if(o.short)setShort(S.rows[editing],o.short,o.front)}else S.rows=place(S.rows.filter(w=>!w.manual),[...S.rows.filter(w=>w.manual),manualRow(x)]);
  editing=null;form=empty();$('addmsg').textContent='';update()}
 /* 業務填單價：格子和文字都寫進同一份 S.prices；手動品項直接改該列 */
 let draftText=null,ptMsg='';
-const extra=g=>!!S.pi&&(g.manual?!S.pi.raw.some(i=>i.desc===g.name):g.piPrice==null);
+const extra=g=>!!S.pi&&(g.manual&&g.piPrice==null?!S.pi.raw.some(i=>i.desc===g.name):g.piPrice==null);
 const sales=()=>{const g=priceRows(S.rows);return[...g.filter(extra),...g.filter(x=>!extra(x))]};
 function drawPrice(){
  const g=sales();$('sales').hidden=!g.length;
@@ -480,7 +492,7 @@ const FIELD={qty:['數量','Số lượng'],ctn:['箱數','Số thùng'],nw:['�
 const show=v=>typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:3}):String(v);
 const diffText=(d,mine,theirs)=>d.item.label+'：'+(d.side==='mine'?L(`${theirs}沒有這一項`,`${theirs} không có mục này`):d.side==='theirs'?L(`${mine}沒有這一項`,`${mine} không có mục này`):d.fields.map(f=>`${L(...(FIELD[f.id]||['','']))} ${mine} ${show(f.mine)} / ${theirs} ${show(f.theirs)}`).join('，'));
 function confirmState(){const c=S.confirm;if(!c)return{state:'none',list:[]};const list=diffSnap(snapshot(S.rows),c.snap,{weight:false});return{state:list.length||c.po!==S.ship.po?'stale':'ok',list}}
-function checkState(){const c=S.check;if(!c)return null;return{wrongPo:!!(c.po&&S.ship.po&&c.po!==S.ship.po),list:diffSnap(snapshot(S.rows),c.snap,{price:c.price})}}
+function checkState(){const c=S.check;if(!c)return null;return{wrongPo:!!(c.po&&S.ship.po&&c.po!==S.ship.po),list:[...diffSnap(snapshot(S.rows),c.snap,{price:c.price}),...(c.pallet!=null&&Math.abs(c.pallet-palletKg())>.01?[{side:'both',item:{label:'PALLET'},fields:[{id:'gw',mine:palletKg(),theirs:c.pallet}]}]:[])]}}
 const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString('sv-SE').slice(0,16)};
 function drawConfirm(){
  const c=S.confirm,k=confirmState(),g=priceRows(S.rows),ready=g.length&&g.every(x=>x.price)&&!blocked()&&!odds().flat().length;
@@ -518,9 +530,10 @@ async function shortDialog(k){
  if(!v||S.rows[k]!==w)return;mark();setShort(w,typed(v.n,true),v.front);update()}
 async function loadCheck(f){
  ckMsg='';let c=null;
- try{if(/\.json$/i.test(f.name)){const r=await readOrder(f);if(r===undefined)return;if(r)c={snap:snapshot(r.order.rows),po:r.order.ship.po||'',price:true}}
+ try{if(/\.json$/i.test(f.name)){const r=await readOrder(f);if(r===undefined)return;if(r)c={snap:snapshot(r.order.rows),po:r.order.ship.po||'',price:true,pallet:r.order.plt?typed(r.order.ship.pallet)||0:null}}
   else{const buf=await f.arrayBuffer(),sh=/\.xls$/i.test(f.name)?from1(readAny(new Uint8Array(buf))):await readBook(buf);
-   for(const x of sh){const o=parsePCL(x.rows);if(o){c={snap:snapshot([...o.rows,...o.oddRows]),po:o.po,price:false};break}}}}catch(e){console.error(e)}
+   const pl=readPalletPCL(readAny(new Uint8Array(buf)));if(pl)c={snap:snapshot(palletRows(pl)),po:pl.po,price:false,pallet:pl.pallet||0};
+   else for(const x of sh){const o=parsePCL(x.rows);if(o){c={snap:snapshot([...o.rows,...o.oddRows]),po:o.po,price:false};break}}}}catch(e){console.error(e)}
  if(c){mark();S.check={name:f.name,...c}}else{mark();S.check=null;ckMsg=f.name+'：'+L('讀不到，請放業務最後的 PCL 或交接檔（PI 不能用來對照）','Không đọc được, hãy thả PCL hoặc file bàn giao cuối cùng (không dùng PI)')}
  update()}
 
@@ -531,6 +544,15 @@ function learn(w){if(w.manual)return;const sp=prof().spec,k=key(w);if(S.cust&&!s
 function setCust(b){const u=b.toUpperCase();let k=Object.keys(profs).find(k=>new RegExp('(^|\\W)'+k.replace(/\W/g,'\\$&')+'(\\W|$)').test(u));
  if(!k){k=u.split(/[\s,]+/).slice(0,2).join(' ');profs[k]={...structuredClone(BLANK),pclCust:k,mark:u.split(/\s+/)[0]};saveProf()}S.cust=k}
 
+// 棧板格式的 PCL：整單的品項照這份；同一品項已填的單價、料號留著
+function takePallet(c){
+ if(S.ship.po&&c.po&&S.ship.po!==c.po&&!S.pi)S={...fresh(),files:S.files};
+ const same=S.ship.po===c.po||!S.ship.po,old=same?S.rows.filter(w=>w.manual):[],rows=palletRows(c),h=S.ship,k=i=>(i.desc+'|'+i.code).toUpperCase();
+ if(S.pi)adoptPI(rows,S.pi.raw);
+ for(const w of rows){const n=old.findIndex(o=>k(o.items[0])===k(w.items[0]));if(n<0)continue;const i=old.splice(n,1)[0].items[0];for(const x of['partNo','cus'])w.items[0][x]=i[x];w.items[0].price=i.price??w.items[0].price}
+ if(!S.pi&&c.cust){setCust(c.cust);for(const x of['buyer','a1','a2'])h[x]||=prof()[x]||''}
+ Object.assign(S,{rows,plt:true,src:'pcl',pclPo:c.po,pclOdd:c.odd,pclBad:c.bad});
+ h.pallet=c.pallet?String(c.pallet):'';h.mark=c.mark;h.po||=c.po;h.pino||=c.pino;h.pclno=c.no||h.pclno;h.pdate=c.pdate||h.pdate}
 // 接續同事的進度：整單換成交接檔的內容（可以按復原）
 function resume(r){
  S={...fresh(),...r.order};const k=S.cust;if(k){profs[k]=mergeProfile({...structuredClone(BLANK),...profs[k]},r.profile);saveProf()}
@@ -553,8 +575,9 @@ async function take(list){
  for(const f of list){let t,q,ok=true;
   try{if(!/\.xls[xm]?$/i.test(f.name))throw Error('type');
    const buf=await f.arrayBuffer(),any=readAny(new Uint8Array(buf)),sh=/\.xls$/i.test(f.name)?from1(any):await readBook(buf),all=s=>s.rows.slice(0,25).flat().map(txt).join('\n');
-   const old=sh.find(s=>/SALES CONTRACT/i.test(all(s))),pi=sh.find(s=>/PROFORMA INVOICE/i.test(all(s))),pc=sh.find(s=>/PACKING LIST/i.test(all(s))&&/C\/NO/i.test(all(s)));
+   const old=sh.find(s=>/SALES CONTRACT/i.test(all(s))),pl=old?null:readPalletPCL(any),pi=sh.find(s=>/PROFORMA INVOICE|(^|\n)P\/I\s*NO/i.test(all(s))),pc=sh.find(s=>/PACKING LIST/i.test(all(s))&&/C\/NO/i.test(all(s)));
    if(old){got.old=parseOld(sh);ok=!!got.old;t=ok?['舊報關檔，只取固定資料','File khai báo cũ, chỉ lấy thông tin cố định']:['讀不到買方資料','Không đọc được bên mua']}
+   else if(pl){got.plt=pl;t=[`PCL，讀最後一張「${pl.sheet}」，${pl.items.length} 項`,`PCL, đọc trang cuối “${pl.sheet}”, ${pl.items.length} mục`]}
    else if(pi){got.pi=takePI(any);ok=!!got.pi;t=ok?[`PI，${got.pi.raw.length} 項`,`PI, ${got.pi.raw.length} mục`]:['像 PI，但找不到品項表','Giống PI nhưng không thấy bảng hàng']}
    else if((q=readQuerySheet(any)).length){newQ=q;t=[`查詢單，${newQ.length} 項`,`Phiếu tra cứu, ${newQ.length} mục`]}
    else if(pc){got.pcl=parsePCL(pc.rows);ok=!!got.pcl;t=ok?[`PCL，${got.pcl.rows.length} 列`,`PCL, ${got.pcl.rows.length} dòng`]:['像 PCL，但找不到裝箱列','Giống PCL nhưng không thấy dòng hàng']}
@@ -563,15 +586,16 @@ async function take(list){
   S.files=[...S.files.filter(x=>x.n!==f.name),{n:f.name,ok,t}].slice(-6)}
  if(got.old){setCust(got.old.buyer);profs[S.cust].buyer||=got.old.buyer;const isNew=!DEFAULTS[S.cust];const{buyer,...x}=got.old;for(const k in x)if(isNew||!prof()[k])profs[S.cust][k]=x[k];saveProf()}
  if(got.pi){const p=got.pi,h=S.ship;S.pi=p;S.ack=[];setCust(p.buyer||'?');Object.assign(profs[S.cust],{buyer:p.buyer||'',a1:p.a1||'',a2:p.a2||''});saveProf();
-  const other=h.po&&h.po!==p.po;if(other){S.query=null;S.prices={};S.confirm=S.check=null;S.pclOdd=[];S.rows=S.rows.filter(w=>!w.manual);h.vessel=h.etd=h.rev='';if(!got.pcl){S.rows=S.rows.filter(w=>w.manual);S.src=''}}
-  Object.assign(h,{pino:p.pino||'',po:p.po||'',buyer:p.buyer||'',a1:p.a1||'',a2:p.a2||''});if(other||!h.pclno)h.pclno=p.pino||'';if(other||!h.pdate)h.pdate=p.pdate||'';
+  const other=h.po&&h.po!==p.po;if(other){S.query=null;S.prices={};S.confirm=S.check=null;S.pclOdd=[];S.rows=S.rows.filter(w=>!w.manual);h.vessel=h.etd=h.rev=h.to1=h.pallet=h.mark='';S.plt=false;S.pclBad=[];if(!got.pcl){S.rows=S.rows.filter(w=>w.manual);S.src=''}}
+  Object.assign(h,{to:p.to||'',pino:p.pino||'',po:p.po||'',buyer:p.buyer||'',a1:p.a1||'',a2:p.a2||''});if(other||!h.pclno)h.pclno=p.pino||'';if(other||!h.pdate)h.pdate=p.pdate||'';
   if(S.src!=='pcl'&&!got.pcl){S.rows=[...(blocked()?[]:build(p)),...S.rows.filter(w=>w.manual)];S.src='pi'}
-  S.rows.push(...missingManual(p.raw,S.rows))}
+  if(S.plt)adoptPI(S.rows,p.raw);else S.rows.push(...missingManual(p.raw,S.rows))}
+ if(got.plt)takePallet(got.plt);
  if(got.pcl&&!S.pi){const c=got.pcl,h=S.ship; // 只有 PCL：由 PCL 認客戶，單價等業務填
   if(h.po&&c.po&&h.po!==c.po){S={...fresh(),files:S.files};S.ship.po=c.po}
   if(c.cust){setCust(c.cust);if(profs[S.cust].pclCust===S.cust)profs[S.cust].pclCust=c.cust;saveProf()}
   for(const k of['buyer','a1','a2'])S.ship[k]||=prof()[k]||''}
- if(got.pcl){const c=got.pcl;S.rows=[...c.rows,...S.rows.filter(w=>w.manual)];S.pclOdd=c.odd;S.src='pcl';S.pclPo=c.po;S.ship.pclno=c.no||S.ship.pclno;S.ship.pdate=c.pdate||S.ship.pdate;S.ship.rev=c.rev||S.ship.rev;if(!S.ship.po)S.ship.po=c.po;S.rows.forEach(learn)}
+ if(got.pcl){const c=got.pcl;S.plt=false;S.pclBad=[];S.rows=[...c.rows,...S.rows.filter(w=>w.manual&&!w.plt)];S.pclOdd=c.odd;S.src='pcl';S.pclPo=c.po;S.ship.pclno=c.no||S.ship.pclno;S.ship.pdate=c.pdate||S.ship.pdate;S.ship.rev=c.rev||S.ship.rev;if(!S.ship.po)S.ship.po=c.po;S.rows.forEach(learn)}
  if(newQ){S.query=newQ;S.ack=[]}
  S.rows=place(S.rows.filter(w=>!w.manual),S.rows.filter(w=>w.manual));editing=null;
  if(S.src==='pcl')match();

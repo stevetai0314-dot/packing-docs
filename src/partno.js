@@ -21,7 +21,7 @@ function inches(text) {
 
 export function parseDescription(text, heading) {
   const s = String(text ?? '').toUpperCase(), h = String(heading ?? '').toUpperCase();
-  if (/STRAP|GROMMET/.test(s) || /PROCESSED/.test(h)) return { mm:null, face:null, kind:'processed', tn:false };
+  if (/STRAP|GROMMET|QUICK\s*LOOP/.test(s) || /PROCESSED/.test(h)) return { mm:null, face:null, kind:'processed', tn:false };
 
   const face = /MIXED/.test(s) ? 'X' : /\bHOOK\b/.test(s) ? 'H' : /\bLOOP\b/.test(s) ? 'L' : null;
   const kinds = [[/UNSLIT/,'unslit'], [/\b(FLAME|FIRE)\s+RETARDANT\b|\bFR\b/,'fr'], [/\b(RB)?PS\b|SELF-ADHESIVE/,'ps'],
