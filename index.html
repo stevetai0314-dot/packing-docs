@@ -36,11 +36,11 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 #files{margin:12px 0 0;padding:0;list-style:none;font-size:15px}#files li{padding:3px 0;overflow-wrap:anywhere}#chk{overflow-wrap:anywhere}
 </style>
 <section><h2 data-vi="1. Thả file Excel vào">1. 放入 Excel</h2>
-<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm,.xls,.json"><b data-vi="Kéo thả PI vào đây, hoặc bấm để chọn">把 PI 拖進來，或點這裡選檔</b>
-<span data-vi="Nếu PCL đã sửa, thả cả PCL vào: số thùng và số mét sẽ theo PCL.">PCL 有改過就一起放進來，箱號和米數會以 PCL 為準。</span>
+<label id="drop"><input type="file" id="file" multiple accept=".xlsx,.xlsm,.xls,.json"><b data-vi="Kéo thả PCL cuối cùng và PI vào đây, hoặc bấm để chọn">把最後的 PCL 和 PI 拖進來，或點這裡選檔</b>
+<span data-vi="Số thùng, số mét, trọng lượng theo PCL; đơn giá theo PI.">箱號、米數、重量照 PCL，單價照 PI。</span>
 <span style="display:block" data-vi="Nhận bàn giao: thả file bàn giao (.json) vào đây để làm tiếp.">接續同事的進度：把交接檔（.json）放進來。</span></label>
 <ul id="files"></ul>
-<label style="margin:14px 0"><span data-vi="Dán phiếu tra cứu (chép cả dòng tiêu đề), hoặc thả file phiếu vào ô trên">貼上查詢單（連表頭一起複製），或把查詢單檔案放進上面</span><textarea id="paste" rows="3" spellcheck="false"></textarea></label>
+<label id="pastebox" hidden style="margin:14px 0"><span data-vi="Dán phiếu tra cứu (chép cả dòng tiêu đề), hoặc thả file phiếu vào ô trên">貼上查詢單（連表頭一起複製），或把查詢單檔案放進上面</span><textarea id="paste" rows="3" spellcheck="false"></textarea></label>
 <p class="mut" data-vi="File chỉ được đọc trên máy này, không gửi đi đâu. Khách mới: thả một file khai báo cũ để lấy thông tin cố định.">檔案只在這台電腦上讀取，不會上傳。新客戶可放一份舊的報關檔，會帶入代表人、付款條件、港口等固定資料。</p></section>
 
 <style>
@@ -58,7 +58,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <div class="scroll"><table id="pack"></table></div><div id="tot"></div>
 <style>#addno[hidden]{display:none}#add{border:1px solid var(--line);border-radius:6px;padding:12px 14px}#add summary b{font-size:17px}#add select{width:100%;min-height:44px;font:inherit;margin-top:3px;color:var(--ink);background:var(--bg);border:1px solid var(--mut);border-radius:4px;padding:6px 8px}#addmsg{color:var(--red)}</style>
 <details id="add"><summary data-vi="Thêm hàng gia công, dây gia công">新增加工品、加工帶</summary>
-<p class="mut" data-vi="Dùng khi PI không đọc được hoặc thiếu hàng. Mục này sẽ in trên PCL và bộ khai báo, và được so sánh với phiếu tra cứu theo mã hàng.">PI 讀不到或沒寫的品項在這裡加。會印在 PCL 和報關檔，也會用料號和查詢單比對。</p>
+<p class="mut" data-vi="Dùng khi PI không đọc được hoặc thiếu hàng. Mục này sẽ in trên PCL và bộ khai báo, và được đối chiếu với PI.">PI 讀不到或沒寫的品項在這裡加。會印在 PCL 和報關檔，也會和 PI 對照。</p>
 <div class="grid" id="addf"></div><div class="row" style="margin-top:12px"><button class="main" id="addok"></button><button id="addno" data-vi="Hủy sửa">取消修改</button><span id="addmsg" role="alert"></span></div></details></section>
 
 <style>
@@ -87,7 +87,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <details><summary data-vi="Chuyển cài đặt sang máy khác">把設定搬到別台電腦</summary><div class="row"><button id="exp" data-vi="Xuất cài đặt">匯出設定</button><label class="fbtn" style="color:var(--ink);font-size:16px"><span data-vi="Nhập cài đặt">匯入設定</span><input type="file" id="imp" accept=".json" style="width:1px;opacity:0;min-height:0;padding:0"></label></div></details></section>
 
 <style>#diff h3{font-size:16px;margin:16px 0 4px}#diff ul{list-style:none;margin:0;padding:0}#diff li label{display:flex;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:15px;cursor:pointer;overflow-wrap:anywhere}#diff li input{width:20px;height:20px;min-height:0;margin:0;flex:none}#diff li span{flex:1}#diff li em{font-style:normal;font-size:14px;color:var(--mut);flex:none}</style>
-<section><h2 data-vi="Khác biệt giữa PI và phiếu tra cứu">PI 和查詢單的差異</h2><div id="diff"></div></section>
+<section><h2 data-vi="Đối chiếu PI với hàng xuất thực tế">PI 和這次出貨的對照</h2><div id="diff"></div></section>
 
 <section id="final"><h2 data-vi="Đối chiếu với chứng từ cuối cùng của kinh doanh">和業務最後的文件對照</h2>
 <p class="mut" data-vi="Thả PCL hoặc file bàn giao cuối cùng của kinh doanh vào đây. Chỉ so sánh, không thay đổi đơn đang làm. Có chỗ khác thì chưa tải được bộ khai báo.">放入業務最後給的 PCL 或交接檔。只做對照，不會改到現在這一單；有不一致就不能下載報關檔。</p>
@@ -107,6 +107,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input,label>textarea{c
 <!--/LIBS-->
 <script type="module">
 import {readBook as readAny} from './src/readbook.js';
+import {shippedDiff} from './src/shipped.js';
 import {readPalletPCL} from './src/pcl-pallet.js';
 import {readPI} from './src/pi.js';
 import {readQuerySheet,readQueryText,qtyOf} from './src/query.js';
@@ -118,7 +119,8 @@ import {snapshot,diffSnap} from './src/snapshot.js';
 import {applyPrices,priceRows,priceText,readPrices} from './src/prices.js';
 import {palletRows,adoptPI,canGenerate,differences,forBuild,manualRow,missingManual,place,unresolved,withManual} from './src/app-compare.js';
 {
-const VERSION='1.8';
+const VERSION='1.9';
+const USE_QUERY=false; // 報關不用查詢單，畫面先拿掉；要放回來改成 true
 const USE_PW=false; // 測試期間交接檔先不加密；正式使用前改成 true
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let lang='zh';const L=(z,v)=>lang==='zh'?z:v;
@@ -242,14 +244,24 @@ const addM=(s,k)=>{let[y,m,d]=s.split('-').map(Number);const t=new Date(Date.UTC
 const nameOf=(w,up)=>w.manual?w.items[0].desc:`${w.items[0].w}${up?'MM':'mm'} ${w.items.length>1?'HOOK & LOOP':FACE[w.items[0].f]}`;
 const col=i=>(i.code+' '+i.color).trim();
 
-const BLOCK=['這個客戶可以比對，還不能產生文件','Khách này so sánh được, chưa tạo được chứng từ'];
+const BLOCK=['這張 PI 用碼計價或有特殊帶種，還不能產生文件','PI này tính theo yard hoặc có loại băng đặc biệt, chưa tạo được chứng từ'];
 const blocked=()=>!!S.pi&&!canGenerate(S.pi.raw).ok;
-const diffs=()=>S.pi&&S.query?differences(withManual(S.pi.raw,S.rows),S.query):null;
+const diffs=()=>USE_QUERY&&S.pi&&S.query?differences(withManual(S.pi.raw,S.rows),S.query):null;
 const odds=()=>[unresolved(S.pi?.odd||[],S.rows),unresolved(S.pclOdd,S.rows)];
 const qText=u=>u.map(([k,v])=>`${fmt(v,v%1?1:0)} ${k}`).join(' + ');
 const open=d=>d?d.keys.filter(k=>!S.ack.includes(k)).length:0;
 const UNIT={M:['米','mét'],Y:['碼','yard'],PC:['個','cái']},unit=u=>L(...UNIT[u]);
 const piText=()=>{const t=S.pi.totals;return`${fmt(S.pi.raw.length)} ${L('項','mục')}, ${fmt(t.ctn,t.ctn%1?1:0)} ${L('箱','thùng')}, ${Object.entries(t.qty).map(([u,q])=>fmt(q)+' '+unit(u)).join(' + ')}`};
+// PI 和這次出貨：只提醒，不用勾、不擋下載
+function drawShipped(){
+ if(!S.pi||!S.rows.length||blocked())return`<p class="mut">${L('放入 PI 和 PCL 後，這裡會列出不一樣的品項。','Sau khi thả PI và PCL, các mục khác nhau sẽ hiện ở đây.')}</p>`;
+ const d=shippedDiff(S.pi,S.rows),q=(n,u)=>fmt(n,n%1?1:0)+' '+unit(u),n=d.changed.length+d.missing.length+d.added.length;
+ const ul=(t,a,f)=>a.length?`<h3>${t}（${a.length}）</h3><ul>${a.map(x=>`<li>${esc(x.label+'：'+f(x))}</li>`).join('')}</ul>`:'';
+ return`<p${n?'':' style="color:var(--ok);font-weight:700"'}>${n?L(`一樣 ${d.same} 項，不同 ${n} 項。只是提醒，不影響下載。`,`Giống ${d.same} mục, khác ${n} mục. Chỉ nhắc, vẫn tải được.`):'✓ '+L(`${d.same} 項都和 PI 一樣`,`${d.same} mục đều khớp PI`)}</p>`
+  +(S.src==='pcl'?'':`<p class="mut">${L('還沒放 PCL，現在的出貨內容是照 PI 帶入的。','Chưa thả PCL, hàng xuất đang lấy theo PI.')}</p>`)
+  +ul(L('數量不同','Khác số lượng'),d.changed,x=>`PI ${q(x.pi,x.unit)} → ${L('出貨','xuất')} ${q(x.out,x.unit)}（${x.out>x.pi?'+':'−'}${q(Math.abs(x.out-x.pi),x.unit)}）`)
+  +ul(L('PI 有，這次沒出','Có trong PI, lần này không xuất'),d.missing,x=>q(x.pi,x.unit))
+  +ul(L('這次有出，PI 沒有','Có xuất, không có trong PI'),d.added,x=>q(x.out,x.unit))}
 function drawDiff(d){
  if(!d)return`<p class="mut">${S.query?L('已有查詢單，再放入 PI 就會比對。','Đã có phiếu tra cứu, thả PI vào để so sánh.'):L('還沒和查詢單比對','Chưa so với phiếu tra cứu')}</p>`;
  const n=x=>fmt(x,x%1?1:0),ctn=x=>`${x==null?'-':n(x)} ${L('箱','thùng')}`;
@@ -268,8 +280,7 @@ function checks(){
  else{
   const[o]=odds();if(o.length)E('PI 有看不懂的品項，請用第 2 區「新增加工品、加工帶」補上，品名照 PI 寫：'+o.join('；'),'PI có dòng không đọc được, hãy thêm ở mục 2 với đúng tên trên PI: '+o.join('; '));
   if(S.src==='pcl'&&S.pclPo&&p.po&&S.pclPo!==p.po)E(`PCL 是 ${S.pclPo}，PI 是 ${p.po}，不是同一張單。`,`PCL là ${S.pclPo} nhưng PI là ${p.po}, không cùng đơn.`);
-  const have=new Set(ws.flatMap(w=>w.items.map(i=>i.ord))),miss=p.items.filter(i=>!have.has(i.ord));
-  if(miss.length)W(`PI 有 ${miss.length} 項這次不出：`+miss.map(i=>`${i.brand} ${i.w}mm ${FACE[i.f]} ${i.code}`).join('、'),`${miss.length} mục trong PI không xuất lần này: `+miss.map(i=>`${i.brand} ${i.w}mm ${FACE[i.f]} ${i.code}`).join(', '));
+  const sd=shippedDiff(p,S.rows),dn=sd.changed.length+sd.missing.length+sd.added.length;if(dn)W(`有 ${dn} 項和 PI 不同，請看上面的「PI 和這次出貨的對照」。`,`Có ${dn} mục khác PI, xem phần đối chiếu ở trên.`);
   const pq=['M','Y','PC'].filter(u=>p.totals.qty[u]).map(u=>[u,p.totals.qty[u]]),pa=p.totals.amount,pc=p.raw.every(i=>i.ctn!=null)?p.totals.ctn:null;
   const ok=qText(pq)===qText(t.units)&&Math.abs(pa-t.amt)<.005&&(pc==null||Math.abs(pc-t.ctn)<.01);
   if(ok)O(`與 PI 相符：${qText(t.units)}、${fmt(t.ctn)} 箱、USD ${fmt(t.amt,2)}`,`Khớp PI: ${qText(t.units)}, ${fmt(t.ctn)} thùng, USD ${fmt(t.amt,2)}`);
@@ -282,7 +293,6 @@ function checks(){
   if(S.pclBad.length)E('PCL 自己的數字對不上，請業務改好再放一次：'+S.pclBad.map(b=>`${b.desc} ${B[b.id][0]} ${b.mine??'-'} / ${b.stated??'-'}`.trim()).join('；'),'Số liệu trên PCL không khớp, nhờ kinh doanh sửa rồi thả lại: '+S.pclBad.map(b=>`${b.desc} ${B[b.id][1]} ${b.mine??'-'} / ${b.stated??'-'}`.trim()).join('; '));
   if(S.ship.pallet&&typed(S.ship.pallet)==null)E('棧板總重不是數字。','Trọng lượng pallet không phải số.');
   else if(palletKg())O(`毛重 ${fmt(t.gw,2)} KG，已含棧板 ${fmt(palletKg(),2)} KG。`,`G.W. ${fmt(t.gw,2)} KG, đã gồm pallet ${fmt(palletKg(),2)} KG.`);
-  if(p){const no=adoptPI(structuredClone(S.rows),p.raw);if(no.length)W('PI 有、PCL 沒有，這次不出：'+no.map(i=>`${i.desc} ${i.colorCode}`).join('、'),'Có trong PI, không có trong PCL, lần này không xuất: '+no.map(i=>`${i.desc} ${i.colorCode}`).join(', '))}
   const ad=[!S.ship.a1&&L('買方地址','Địa chỉ bên mua'),S.ship.to&&!S.ship.to1&&L('收貨方地址','Địa chỉ người nhận hàng')].filter(Boolean);if(ad.length)W('PI 沒寫，文件上會空白：'+ad.join('、'),'PI không ghi, chứng từ sẽ để trống: '+ad.join(', '));
   W('這是棧板格式的 PCL，請用業務那份，這裡只產生報關檔。','PCL dạng pallet: hãy dùng bản của kinh doanh, ở đây chỉ tạo bộ khai báo.')}
  const po=odds()[1];if(po.length)E('PCL 有看不懂的品項，請用第 2 區「新增加工品、加工帶」補上，品名照 PCL 寫：'+po.join('；'),'PCL có dòng không đọc được, hãy thêm ở mục 2 với đúng tên trên PCL: '+po.join('; '));
@@ -454,7 +464,7 @@ function render(){
  const p=prof();$('prof').innerHTML=S.cust?PROF.map(([k,z,v,ty])=>`<label${ty==='area'?' style="grid-column:1/-1"':''}>${L(z,v)}${ty==='area'?`<textarea id="prof-${k}" rows="8">${esc(p[k])}</textarea>`:ty==='img'?`<input id="prof-img" type="file" accept="image/png,image/jpeg">`:`<input id="prof-${k}" value="${esc(p[k])}">`}</label>`).join(''):`<p class="mut">${L('放入 PI 後顯示。','Hiện sau khi thả PI.')}</p>`;
  $('spec').innerHTML=S.cust?`<tr><th>${L('規格','Quy cách')}</th><th>${L('每箱每面米數','Mét/mặt/thùng')}</th><th>N.W.</th><th>G.W.</th></tr>`+Object.entries(p.spec).map(([k,v])=>{const[m,w,s]=k.split('|');return`<tr><td>${esc(m)} ${esc(w)}mm ${SEC[s]}</td>${v.map((x,i)=>`<td><input data-spec="${esc(k)}" data-i="${i}" id="spec-${esc(k)}-${i}" value="${x??''}" aria-label="${esc(k)}"></td>`).join('')}</tr>`}).join(''):'';
  const c=checks(),rank={e:0,w:1,o:2};c.sort((a,b)=>rank[a[0]]-rank[b[0]]);
- const d=diffs();$('diff').innerHTML=drawDiff(d);if(open(d))c.unshift(['e',L(`PI 和查詢單還有 ${open(d)} 項差異沒確認。`,`Còn ${open(d)} khác biệt giữa PI và phiếu chưa xác nhận.`)]);
+ const d=diffs();$('pastebox').hidden=!USE_QUERY;$('diff').innerHTML=USE_QUERY?drawDiff(d):drawShipped();if(open(d))c.unshift(['e',L(`PI 和查詢單還有 ${open(d)} 項差異沒確認。`,`Còn ${open(d)} khác biệt giữa PI và phiếu chưa xác nhận.`)]);
  $('chk').innerHTML=c.map(([k,x])=>`<li class="${k}"><b>${{e:L('要處理','Phải sửa'),w:L('留意','Lưu ý'),o:L('正確','Đúng')}[k]}</b>${esc(x)}</li>`).join('');
  const bad=numbered().some(w=>!w.off&&(!w.ctn||w.ctn%1||!w.nw||!w.gw||w.s==null));
  document.querySelectorAll('[data-hand]').forEach(b=>b.disabled=!S.rows.length);$('dlP').disabled=S.plt||blocked()||!S.rows.length||bad;$('dlD').disabled=blocked()||!S.rows.length||c.some(x=>x[0]==='e');
@@ -464,7 +474,7 @@ const ADD=[['desc','品名（會印在文件上）','Tên hàng (in trên chứn
 const empty=()=>({...Object.fromEntries(ADD.map(a=>[a[0],''])),unit:'PC'});let form=empty(),editing=null;
 function drawAdd(){
  if(editing!=null&&!S.rows[editing]?.manual){editing=null;form=empty()}
- $('addf').innerHTML=ADD.map(([k,z,v])=>`<label>${L(z,v)}${k==='unit'?`<select id="add-unit">${Object.keys(UNIT).map(u=>`<option value="${u}"${form.unit===u?' selected':''}>${u}（${unit(u)}）</option>`).join('')}</select>`:`<input id="add-${k}" value="${esc(form[k])}"${/^(qty|ctn|nw|gw|price)$/.test(k)?' inputmode="decimal"':''}>`}</label>`).join('');
+ $('addf').innerHTML=ADD.filter(a=>USE_QUERY||a[0]!=='partNo').map(([k,z,v])=>`<label>${L(z,v)}${k==='unit'?`<select id="add-unit">${Object.keys(UNIT).map(u=>`<option value="${u}"${form.unit===u?' selected':''}>${u}（${unit(u)}）</option>`).join('')}</select>`:`<input id="add-${k}" value="${esc(form[k])}"${/^(qty|ctn|nw|gw|price)$/.test(k)?' inputmode="decimal"':''}>`}</label>`).join('');
  $('addok').textContent=editing==null?L('加入','Thêm'):L('儲存修改','Lưu');$('addno').hidden=editing==null}
 function addRow(){
  const x={...form};for(const k of['desc','partNo','cus','code','color'])x[k]=x[k].trim();for(const k of['qty','ctn','nw','gw','price'])x[k]=typed(form[k],/qty|ctn/.test(k));
@@ -580,9 +590,10 @@ async function take(list){
    if(old){got.old=parseOld(sh);ok=!!got.old;t=ok?['舊報關檔，只取固定資料','File khai báo cũ, chỉ lấy thông tin cố định']:['讀不到買方資料','Không đọc được bên mua']}
    else if(pl){got.plt=pl;t=[`PCL，讀最後一張「${pl.sheet}」，${pl.items.length} 項`,`PCL, đọc trang cuối “${pl.sheet}”, ${pl.items.length} mục`]}
    else if(pi){got.pi=takePI(any);ok=!!got.pi;t=ok?[`PI，${got.pi.raw.length} 項`,`PI, ${got.pi.raw.length} mục`]:['像 PI，但找不到品項表','Giống PI nhưng không thấy bảng hàng']}
-   else if((q=readQuerySheet(any)).length){newQ=q;t=[`查詢單，${newQ.length} 項`,`Phiếu tra cứu, ${newQ.length} mục`]}
+   else if((q=readQuerySheet(any)).length&&!USE_QUERY){ok=false;t=['這是查詢單，報關不用，沒有讀入','Đây là phiếu tra cứu, không cần cho khai báo, chưa đọc']}
+   else if(q.length){newQ=q;t=[`查詢單，${newQ.length} 項`,`Phiếu tra cứu, ${newQ.length} mục`]}
    else if(pc){got.pcl=parsePCL(pc.rows);ok=!!got.pcl;t=ok?[`PCL，${got.pcl.rows.length} 列`,`PCL, ${got.pcl.rows.length} dòng`]:['像 PCL，但找不到裝箱列','Giống PCL nhưng không thấy dòng hàng']}
-   else{ok=false;t=['認不出是 PI、查詢單、PCL 或報關檔','Không nhận ra PI, phiếu tra cứu, PCL hay file khai báo']}
+   else{ok=false;t=['認不出是 PI、PCL 或報關檔','Không nhận ra PI, PCL hay file khai báo']}
   }catch(e){ok=false;t=/type/.test(e.message)?['只能讀 Excel 檔（.xls、.xlsx）','Chỉ đọc được file Excel (.xls, .xlsx)']:['檔案打不開，可能有密碼或損壞','Không mở được file']}
   S.files=[...S.files.filter(x=>x.n!==f.name),{n:f.name,ok,t}].slice(-6)}
  if(got.old){setCust(got.old.buyer);profs[S.cust].buyer||=got.old.buyer;const isNew=!DEFAULTS[S.cust];const{buyer,...x}=got.old;for(const k in x)if(isNew||!prof()[k])profs[S.cust][k]=x[k];saveProf()}
